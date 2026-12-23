@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FormEvent, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, type AdminUser } from "../api";
+import { AuditList } from "../components/GovernancePanel";
 
 type Props = { currentUsername: string; currentUserId: number | null };
 
@@ -198,6 +199,7 @@ export default function AdminUsersPage({ currentUsername, currentUserId }: Props
         </div>
         {selectedProject !== "" && <div className="admin-members-list"><div className="admin-members-heading"><strong>{selectedProjectData?.name}</strong><span>مالک: {selectedProjectData?.owner_username || "تعیین نشده"}</span></div>{membersQuery.isLoading ? <p className="admin-empty">در حال بارگذاری دسترسی‌ها…</p> : members.length === 0 ? <p className="admin-empty">هنوز دسترسی مشترکی برای این پروژه تعریف نشده است.</p> : members.map((member) => <div className="admin-member-row" key={member.user_id}><span><strong>{member.full_name}</strong><small>@{member.username}</small></span><span className={`admin-status ${member.role === "editor" ? "is-active" : "is-viewer"}`}>{member.role === "editor" ? "ویرایشگر" : "مشاهده‌گر"}</span><button type="button" className="admin-action" disabled={removeMember.isPending} onClick={() => removeMember.mutate(member.user_id)}>حذف دسترسی</button></div>)}</div>}
       </section>
+      <section className="admin-users-card"><div className="admin-section-heading"><div><span className="admin-section-kicker">AUDIT TRAIL</span><h2>رویدادهای سامانه</h2></div></div><AuditList /></section>
       <p className="admin-footnote">حساب مدیر سامانه به همه پروژه‌ها دسترسی دارد. مهندسان فقط پروژه‌های متعلق به خود یا پروژه‌های اشتراک‌گذاری‌شده را می‌بینند. دسترسی مشاهده‌گر امکان تغییر یا اجرای محاسبات را نمی‌دهد.</p>
     </div>
   );
