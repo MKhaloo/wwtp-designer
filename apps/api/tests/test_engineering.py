@@ -90,6 +90,11 @@ def test_api_schema_and_e2e(client):
     }
     assert body["unit_results"]["screen"]["params_used"]["n_channels"] == 3
     assert body["mass_balance"]["influent"]["Q"] == 10000
+    pollutant_loads = body["mass_balance"]["pollutant_loads"]
+    bod_load = next(item for item in pollutant_loads if item["parameter"] == "BOD")
+    assert bod_load["influent_kg_d"] == 2500
+    assert bod_load["effluent_kg_d"] == 200
+    assert bod_load["removal_percent"] == 92.0
 
     qto = client.post(f"/api/projects/{pid}/qto")
     assert qto.status_code == 200
