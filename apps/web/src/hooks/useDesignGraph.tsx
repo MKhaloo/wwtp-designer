@@ -54,6 +54,7 @@ export type DesignGraphOptions = {
   onSaved?: () => void;
   onParamsSaved?: () => void;
   saveLabel?: string;
+  readOnly?: boolean;
 };
 
 export type DesignGraphPanels = {
@@ -94,6 +95,7 @@ export function useDesignGraph(opts: DesignGraphOptions): DesignGraphPanels {
     onSaved,
     onParamsSaved,
     saveLabel = "ذخیره گراف",
+    readOnly = false,
   } = opts;
 
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
@@ -132,7 +134,7 @@ export function useDesignGraph(opts: DesignGraphOptions): DesignGraphPanels {
   }, []);
 
   const persistGraph = useCallback(async (source: "auto" | "manual" = "manual") => {
-    if (savingRef.current) return;
+    if (readOnly || savingRef.current) return;
     savingRef.current = true;
     const savedRevision = revisionRef.current;
     const snapshot = latestGraphRef.current;
@@ -158,15 +160,15 @@ export function useDesignGraph(opts: DesignGraphOptions): DesignGraphPanels {
       savingRef.current = false;
       setSaving(false);
     }
-  }, [saveGraph, flowInstance, onSaved]);
+  }, [saveGraph, flowInstance, onSaved, readOnly]);
 
   useEffect(() => {
-    if (!dirty || !hydrated.current || saving) return;
+    if (readOnly || !dirty || !hydrated.current || saving) return;
     const timer = window.setTimeout(() => {
       void persistGraph("auto");
     }, 1400);
     return () => window.clearTimeout(timer);
-  }, [dirty, nodes, edges, viewport, saving, persistGraph]);
+  }, [dirty, nodes, edges, viewport, saving, persistGraph, readOnly]);
 
   useEffect(() => {
     let active = true;
@@ -219,26 +221,27 @@ export function useDesignGraph(opts: DesignGraphOptions): DesignGraphPanels {
 
   const onConnect = useCallback(
     (connection: Connection) => {
+      if (readOnly) return;
       markDirty();
       setEdges((eds) => addEdge(connection, eds));
     },
-    [markDirty, setEdges]
+    [markDirty, setEdges, readOnly]
   );
 
   const handleNodesChange = useCallback(
     (changes: NodeChange[]) => {
-      if (changes.some((change) => change.type !== "select" && change.type !== "dimensions")) markDirty();
+      if (!readOnly && changes.some((change) => change.type !== "select" && change.type !== "dimensions")) markDirty();
       onNodesChange(changes);
     },
-    [markDirty, onNodesChange]
+    [markDirty, onNodesChange, readOnly]
   );
 
   const handleEdgesChange = useCallback(
     (changes: EdgeChange[]) => {
-      if (changes.some((change) => change.type !== "select")) markDirty();
+      if (!readOnly && changes.some((change) => change.type !== "select")) markDirty();
       onEdgesChange(changes);
     },
-    [markDirty, onEdgesChange]
+    [markDirty, onEdgesChange, readOnly]
   );
 
   const onSelectionChange = useCallback(({ nodes: sel }: OnSelectionChangeParams) => {
@@ -246,6 +249,7 @@ export function useDesignGraph(opts: DesignGraphOptions): DesignGraphPanels {
   }, []);
 
   function addUnit(item: UnitCatalogItem) {
+    if (readOnly) return;
     const id = `${item.unitType}_${Date.now()}`;
     setNodes((ns) => [
       ...ns,
@@ -264,11 +268,12 @@ export function useDesignGraph(opts: DesignGraphOptions): DesignGraphPanels {
   }
 
   async function handleSaveGraph() {
+    if (readOnly) return;
     await persistGraph("manual");
   }
 
   async function saveParams() {
-    if (!selectedType) return;
+    if (readOnly || !selectedType) return;
     if (savingRef.current) return;
     savingRef.current = true;
     setSaving(true);
@@ -315,9 +320,10 @@ export function useDesignGraph(opts: DesignGraphOptions): DesignGraphPanels {
           </button>
         ))}
       </div>
-      <button type="button" className="primary" onClick={handleSaveGraph} disabled={saving}>
+      {!readOnly && <button type="button" className="primary" onClick={handleSaveGraph} disabled={saving}>
         {saving ? "در حال ذخیره…" : dirty ? `${saveLabel} •` : saveLabel}
-      </button>
+      </button>}
+      {readOnly && <p className="auto-save-note">حالت مشاهده — ویرایش برای این حساب غیرفعال است.</p>}
       {dirty && <p className="unsaved-note">تغییرات در صف ذخیره خودکار هستند.</p>}
       {!dirty && !saving && <p className="auto-save-note">ذخیره خودکار فعال است</p>}
       {message && <p className="muted tiny" role="status">{message}</p>}
@@ -332,12 +338,16 @@ export function useDesignGraph(opts: DesignGraphOptions): DesignGraphPanels {
         onNodesChange={handleNodesChange}
         onEdgesChange={handleEdgesChange}
         onConnect={onConnect}
+        nodesDraggable={!readOnly}
+        nodesConnectable={!readOnly}
+        edgesReconnectable={!readOnly}
+        deleteKeyCode={readOnly ? null : ["Backspace", "Delete"]}
         onSelectionChange={onSelectionChange}
         nodeTypes={nodeTypes}
         onInit={setFlowInstance}
         onMoveEnd={(event, nextViewport) => {
           setViewport(nextViewport);
-          if (event) markDirty();
+          if (event && !readOnly) markDirty();
         }}
         defaultViewport={normalizeViewport(initialViewport)}
         fitView={!hasStoredViewport(initialViewport)}
@@ -359,6 +369,7 @@ export function useDesignGraph(opts: DesignGraphOptions): DesignGraphPanels {
       relatedQto={relatedQto}
       relatedTraces={relatedTraces}
       saving={saving}
+      readOnly={readOnly}
       onSaveParams={saveParams}
     />
   );
