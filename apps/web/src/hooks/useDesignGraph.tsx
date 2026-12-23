@@ -109,6 +109,9 @@ export function useDesignGraph(opts: DesignGraphOptions): DesignGraphPanels {
   const [flowInstance, setFlowInstance] = useState<ReactFlowInstance | null>(null);
   const hydrated = useRef(false);
   const dirtyRef = useRef(false);
+  const revisionRef = useRef(0);
+  const savingRef = useRef(false);
+  const latestGraphRef = useRef({ nodes, edges, viewport });
   const incomingRevision = useMemo(
     () => JSON.stringify({ nodes: initialNodes, edges: initialEdges, viewport: initialViewport || {} }),
     [initialNodes, initialEdges, initialViewport]
@@ -118,10 +121,52 @@ export function useDesignGraph(opts: DesignGraphOptions): DesignGraphPanels {
     dirtyRef.current = dirty;
   }, [dirty]);
 
+  useEffect(() => {
+    latestGraphRef.current = { nodes, edges, viewport };
+  }, [nodes, edges, viewport]);
+
   const markDirty = useCallback(() => {
+    revisionRef.current += 1;
     dirtyRef.current = true;
     setDirty(true);
   }, []);
+
+  const persistGraph = useCallback(async (source: "auto" | "manual" = "manual") => {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    const savedRevision = revisionRef.current;
+    const snapshot = latestGraphRef.current;
+    setSaving(true);
+    setMessage(source === "auto" ? "در حال ذخیره خودکار…" : "");
+    try {
+      await saveGraph({
+        nodes: snapshot.nodes,
+        edges: snapshot.edges,
+        viewport: flowInstance?.getViewport() || snapshot.viewport,
+      });
+      if (revisionRef.current === savedRevision) {
+        dirtyRef.current = false;
+        setDirty(false);
+        setMessage(source === "auto" ? "آخرین تغییرات به‌صورت خودکار ذخیره شد." : "گراف و نمای فعلی ذخیره شد.");
+      } else {
+        setMessage("تغییر تازه‌ای ثبت شده؛ ذخیره خودکار ادامه پیدا می‌کند.");
+      }
+      onSaved?.();
+    } catch (error) {
+      setMessage(`ذخیره انجام نشد: ${(error as Error).message}`);
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  }, [saveGraph, flowInstance, onSaved]);
+
+  useEffect(() => {
+    if (!dirty || !hydrated.current || saving) return;
+    const timer = window.setTimeout(() => {
+      void persistGraph("auto");
+    }, 1400);
+    return () => window.clearTimeout(timer);
+  }, [dirty, nodes, edges, viewport, saving, persistGraph]);
 
   useEffect(() => {
     let active = true;
@@ -219,27 +264,13 @@ export function useDesignGraph(opts: DesignGraphOptions): DesignGraphPanels {
   }
 
   async function handleSaveGraph() {
-    setSaving(true);
-    setMessage("");
-    try {
-      await saveGraph({
-        nodes,
-        edges,
-        viewport: flowInstance?.getViewport() || viewport,
-      });
-      dirtyRef.current = false;
-      setDirty(false);
-      setMessage("گراف و نمای فعلی ذخیره شد.");
-      onSaved?.();
-    } catch (e) {
-      setMessage((e as Error).message);
-    } finally {
-      setSaving(false);
-    }
+    await persistGraph("manual");
   }
 
   async function saveParams() {
     if (!selectedType) return;
+    if (savingRef.current) return;
+    savingRef.current = true;
     setSaving(true);
     setMessage("");
     try {
@@ -253,11 +284,13 @@ export function useDesignGraph(opts: DesignGraphOptions): DesignGraphPanels {
         })
       );
       setSelected((node) => node ? { ...node, data: { ...(node.data as UnitNodeData), params: draft, needs_recalc: true } } : null);
-      setMessage("پارامترها ذخیره شد — طراحی را دوباره اجرا کنید.");
+      markDirty();
+      setMessage("پارامترها ذخیره شد — تغییرات فلوشیت نیز خودکار ثبت می‌شود.");
       onParamsSaved?.();
     } catch (e) {
       setMessage((e as Error).message);
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }
