@@ -71,6 +71,10 @@ def test_network_design_uses_per_node_parameters_and_exports_profile(client):
     node_ids = {node["id"] for node in network.json()["nodes"]}
     assert {"mh1", "pipe1", "mh2", "pipe2", "outfall"} <= node_ids
 
+    baseline = client.post(f"/api/projects/{project_id}/network/design-runs")
+    assert baseline.status_code == 200, baseline.text
+    baseline_hash = baseline.json()["input_hash"]
+
     def update_node(unit_type: str, node_id: str, params: dict):
         response = client.put(
             f"/api/projects/{project_id}/unit-params/{unit_type}",
@@ -95,6 +99,11 @@ def test_network_design_uses_per_node_parameters_and_exports_profile(client):
     assert body["mass_balance"]["node_results"]["pipe1"]["params_used"]["length_m"] == 50
     assert body["mass_balance"]["node_results"]["pipe2"]["params_used"]["length_m"] == 80
     assert all("node_id" in trace for trace in body["traces"])
+    assert body["input_hash"] != baseline_hash
+
+    repeated = client.post(f"/api/projects/{project_id}/network/design-runs")
+    assert repeated.status_code == 200
+    assert repeated.json()["input_hash"] == body["input_hash"]
 
     qto = client.post(
         f"/api/projects/{project_id}/qto?kind=network&design_run_id={body['id']}"

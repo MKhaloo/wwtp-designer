@@ -79,7 +79,7 @@ def build_quantity_items(design_run: DesignRun) -> list[dict]:
             qty = float(drivers[driver]) * float(rule.get("factor", 1.0))
             if qty <= 0:
                 continue
-            suffix = instance_id.upper()[:8] if node_results else unit_type.upper()[:6]
+            suffix = instance_id.upper()[-8:] if node_results else unit_type.upper()[:6]
             code = f"{rule['code']}-{suffix}"
             items.append(
                 {
