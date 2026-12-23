@@ -139,7 +139,7 @@ export default function UnitInspector({
           min={field.min}
           max={field.max}
           step={field.dtype === "integer" ? 1 : "any"}
-          disabled={field.editable === false}
+          disabled={readOnly || field.editable === false}
           aria-invalid={invalid}
           value={value === undefined || value === null ? "" : String(value)}
           onChange={(e) =>

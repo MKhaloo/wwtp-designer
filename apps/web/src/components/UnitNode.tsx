@@ -35,7 +35,7 @@ export default function UnitNode({ data, selected }: NodeProps) {
       </div>
       {d.needs_recalc && <div className="unit-flag">نیاز به محاسبه مجدد</div>}
       {designBits && <div className="unit-design">{designBits}</div>}
-      <Handle type="source" position={Position.Right} />
+      <Handle type="source" position={Position.Right} className="unit-flow-handle" title="خروجی جریان" />
     </div>
   );
 }
