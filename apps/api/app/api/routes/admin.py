@@ -134,6 +134,7 @@ def reset_password(
         raise HTTPException(status_code=404, detail="کاربر یافت نشد")
     user.hashed_password = hash_password(body.new_password)
     user.must_change_password = True
+    user.token_version += 1
     user.updated_at = datetime.now(timezone.utc)
     db.commit()
     return {"status": "ok", "must_change_password": True}
