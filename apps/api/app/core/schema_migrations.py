@@ -10,7 +10,13 @@ from sqlalchemy import inspect, text
 from app.core.database import Base, engine
 
 
-SQLITE_ADDITIVE_COLUMNS: dict[str, dict[str, str]] = {
+ADDITIVE_COLUMNS: dict[str, dict[str, str]] = {
+    "projects": {
+        "owner_id": "INTEGER REFERENCES users(id)",
+    },
+    "users": {
+        "token_version": "INTEGER NOT NULL DEFAULT 0",
+    },
     "design_runs": {
         "run_kind": "VARCHAR(20) NOT NULL DEFAULT 'plant'",
         "input_snapshot": "JSON NOT NULL DEFAULT '{}'",
@@ -21,11 +27,11 @@ SQLITE_ADDITIVE_COLUMNS: dict[str, dict[str, str]] = {
 }
 
 
-def _upgrade_legacy_sqlite() -> None:
+def _upgrade_additive_columns() -> None:
     inspector = inspect(engine)
     existing_tables = set(inspector.get_table_names())
     with engine.begin() as connection:
-        for table, columns in SQLITE_ADDITIVE_COLUMNS.items():
+        for table, columns in ADDITIVE_COLUMNS.items():
             if table not in existing_tables:
                 continue
             existing_columns = {column["name"] for column in inspector.get_columns(table)}
@@ -39,5 +45,4 @@ def ensure_schema() -> None:
     """Create missing tables and non-destructively upgrade legacy SQLite."""
 
     Base.metadata.create_all(bind=engine)
-    if engine.dialect.name == "sqlite":
-        _upgrade_legacy_sqlite()
+    _upgrade_additive_columns()

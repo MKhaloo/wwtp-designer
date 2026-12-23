@@ -56,7 +56,7 @@ export default function LoginPanel({ notice, onClose, onLoggedIn }: Props) {
             </button>
           </div>
         </form>
-        <small className="local-mode-note">حساب‌های نمونه فقط در توسعه محلی فعال‌اند. حساب مدیر محیط آنلاین از تنظیمات امن سرور مدیریت می‌شود.</small>
+        <small className="local-mode-note">حساب‌های سازمانی توسط مدیر سامانه ساخته می‌شوند. اطلاعات ورود و نشست شما به‌صورت امن مدیریت می‌شود.</small>
       </section>
     </div>
   );

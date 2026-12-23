@@ -27,6 +27,7 @@ type Props = {
     assumptions?: string;
   }[];
   saving?: boolean;
+  readOnly?: boolean;
   onSaveParams?: () => void;
   emptyHint?: string;
 };
@@ -39,6 +40,7 @@ export default function UnitInspector({
   relatedQto,
   relatedTraces,
   saving,
+  readOnly = false,
   onSaveParams,
   emptyHint = "یک واحد را از کانواس انتخاب کنید.",
 }: Props) {
@@ -88,7 +90,7 @@ export default function UnitInspector({
           <input
             type="checkbox"
             checked={Boolean(value)}
-            disabled={field.editable === false}
+            disabled={readOnly || field.editable === false}
             onChange={(e) => setDraft((d) => ({ ...d, [field.key]: e.target.checked }))}
           />
         </label>
@@ -198,7 +200,7 @@ export default function UnitInspector({
             </div>
           ))}
           {onSaveParams && (
-            <button type="button" className="primary" onClick={onSaveParams} disabled={saving || invalidInputs.length > 0}>
+            <button type="button" className="primary" onClick={onSaveParams} disabled={readOnly || saving || invalidInputs.length > 0}>
               ذخیره پارامترها
             </button>
           )}

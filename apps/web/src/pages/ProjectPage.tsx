@@ -49,18 +49,20 @@ export default function ProjectPage({ isAuthenticated }: Props) {
   const [estimateByMode, setEstimateByMode] = useState<Record<Mode, BoqLine[]>>({ wwtp: [], network: [] });
 
   const projectQuery = useQuery({ queryKey: ["project", projectId], queryFn: () => api.getProject(projectId), enabled: validProjectId && isAuthenticated, retry: false });
+  const permissionsQuery = useQuery({ queryKey: ["project-permissions", projectId], queryFn: () => api.projectPermissions(projectId), enabled: validProjectId && isAuthenticated, retry: false });
+  const isReadOnly = !permissionsQuery.data?.can_edit;
   const standardsQuery = useQuery({ queryKey: ["standards"], queryFn: api.standards });
   const flowsheetQuery = useQuery({
     queryKey: ["flowsheet", projectId], queryFn: () => api.getFlowsheet(projectId), enabled: validProjectId && isAuthenticated, retry: false, refetchOnWindowFocus: false,
   });
   const networkQuery = useQuery({
-    queryKey: ["network", projectId], queryFn: () => api.getNetwork(projectId), enabled: validProjectId, refetchOnWindowFocus: false,
+    queryKey: ["network", projectId], queryFn: () => api.getNetwork(projectId), enabled: validProjectId && isAuthenticated, retry: false, refetchOnWindowFocus: false,
   });
   const latestPlantDesignQuery = useQuery({
     queryKey: ["design", projectId, "wwtp"], queryFn: () => api.latestDesign(projectId, "plant"), enabled: validProjectId && isAuthenticated, retry: false,
   });
   const latestNetworkDesignQuery = useQuery({
-    queryKey: ["design", projectId, "network"], queryFn: () => api.latestDesign(projectId, "network"), enabled: validProjectId, retry: false,
+    queryKey: ["design", projectId, "network"], queryFn: () => api.latestDesign(projectId, "network"), enabled: validProjectId && isAuthenticated, retry: false,
   });
 
   const project = projectQuery.data;
@@ -135,6 +137,7 @@ export default function ProjectPage({ isAuthenticated }: Props) {
     traces: plantDesign?.traces || [],
     onSaved: () => qc.invalidateQueries({ queryKey: ["flowsheet", projectId] }),
     onParamsSaved: () => qc.invalidateQueries({ queryKey: ["project", projectId] }),
+    readOnly: isReadOnly,
   });
   const networkPanels = useNetworkGraph({
     projectId,
@@ -146,6 +149,7 @@ export default function ProjectPage({ isAuthenticated }: Props) {
     traces: networkDesign?.traces || [],
     onSaved: () => qc.invalidateQueries({ queryKey: ["network", projectId] }),
     onParamsSaved: () => qc.invalidateQueries({ queryKey: ["project", projectId] }),
+    readOnly: isReadOnly,
   });
 
   if (!validProjectId) {
@@ -182,7 +186,7 @@ export default function ProjectPage({ isAuthenticated }: Props) {
     : selectedStd;
   const activeReference = activeStd?.reference;
   const graphReady = Boolean(activeGraphQuery.data);
-  const canRunDesign = graphReady && !active.dirty && activeStd?.maturity !== "placeholder";
+  const canRunDesign = graphReady && !active.dirty && !isReadOnly && activeStd?.maturity !== "placeholder";
   const estimateTotal = activeEstimate.reduce((sum, item) => sum + item.total_price, 0);
   const operationError = activeRun.error || runQto.error || runEstimate.error || downloadReport.error || updateStandard.error;
   const operationMessage = operationError
@@ -203,10 +207,10 @@ export default function ProjectPage({ isAuthenticated }: Props) {
         <button type="button" role="tab" aria-selected={mode === "wwtp"} className={mode === "wwtp" ? "active" : ""} onClick={() => setMode("wwtp")}>تصفیه‌خانه</button>
         <button type="button" role="tab" aria-selected={mode === "network"} className={mode === "network" ? "active" : ""} onClick={() => setMode("network")}>شبکه جمع‌آوری</button>
       </div>
-      <button type="button" className="basis-trigger" onClick={() => setBasisOpen(true)}>مبنای طراحی</button>
+      <button type="button" className="basis-trigger" disabled={isReadOnly} onClick={() => setBasisOpen(true)}>مبنای طراحی</button>
       {mode === "wwtp" && (
         <label className="inline-label compact">مرجع محاسبات
-          <select disabled={updateStandard.isPending || standardsQuery.isError} value={project.standard_id} onChange={(e) => updateStandard.mutate(e.target.value)}>
+          <select disabled={isReadOnly || updateStandard.isPending || standardsQuery.isError} value={project.standard_id} onChange={(e) => updateStandard.mutate(e.target.value)}>
             {standards.filter((standard) => standard.id !== "network_gravity").map((standard) => (
               <option key={standard.id} value={standard.id}>{standard.name_fa}</option>
             ))}
@@ -230,11 +234,12 @@ export default function ProjectPage({ isAuthenticated }: Props) {
       )}
       <div className="actions tight">
         <button type="button" className="primary" disabled={!canRunDesign || activeRun.isPending} onClick={() => activeRun.mutate()}>{activeRun.isPending ? "در حال طراحی…" : "اجرای طراحی"}</button>
-        <button type="button" disabled={!activeDesign || active.dirty || runQto.isPending} onClick={() => activeDesign && runQto.mutate({ target: mode, designRunId: activeDesign.id })}>متره</button>
-        <button type="button" disabled={!activeDesign || !activeQto.length || runEstimate.isPending} onClick={() => activeDesign && runEstimate.mutate({ target: mode, designRunId: activeDesign.id })}>برآورد</button>
+        <button type="button" disabled={isReadOnly || !activeDesign || active.dirty || runQto.isPending} onClick={() => activeDesign && runQto.mutate({ target: mode, designRunId: activeDesign.id })}>متره</button>
+        <button type="button" disabled={isReadOnly || !activeDesign || !activeQto.length || runEstimate.isPending} onClick={() => activeDesign && runEstimate.mutate({ target: mode, designRunId: activeDesign.id })}>برآورد</button>
         <button type="button" disabled={!activeDesign || downloadReport.isPending} onClick={() => activeDesign && downloadReport.mutate({ format: "pdf", target: mode, designRunId: activeDesign.id })}>PDF</button>
         <button type="button" disabled={!activeDesign || downloadReport.isPending} onClick={() => activeDesign && downloadReport.mutate({ format: "excel", target: mode, designRunId: activeDesign.id })}>Excel</button>
       </div>
+      {isReadOnly && <span className="readonly-pill">حالت مشاهده فقط</span>}
       {activeDesign && <span className="run-status" title={activeDesign.message}><b>{activeDesign.status}</b> · Run #{activeDesign.id}</span>}
       {estimateTotal > 0 && <span className="estimate-total">برآورد: {estimateTotal.toLocaleString("fa-IR")} ریال</span>}
       {operationMessage && <span className={`operation-message ${operationError ? "error" : ""}`} role={operationError ? "alert" : "status"}>{operationMessage}</span>}
