@@ -83,7 +83,12 @@ def _project_snapshot(project: Project) -> dict:
     return {name: deepcopy(getattr(project, name)) for name in ProjectCreate.model_fields}
 
 
-def _graph_snapshot(graph, warnings: list[str]) -> dict:
+def _graph_snapshot(
+    graph,
+    warnings: list[str],
+    *,
+    include_node_params: bool = False,
+) -> dict:
     nodes = deepcopy(list(graph.nodes or []))
     # Node data is enriched with calculated outputs after a run. Those fields
     # are not engine inputs and must not make an identical rerun hash differ.
@@ -91,6 +96,8 @@ def _graph_snapshot(graph, warnings: list[str]) -> dict:
         data = dict(node.get("data") or {})
         for computed_key in ("design", "qto_drivers", "needs_recalc"):
             data.pop(computed_key, None)
+        if not include_node_params:
+            data.pop("params", None)
         node["data"] = data
     return {
         "nodes": nodes,
@@ -361,10 +368,15 @@ def _apply_results_to_graph(
         node_id = str(node.get("id") or "")
         data = dict(node.get("data") or {})
         unit_type = data.get("unitType")
-        ur = node_results.get(node_id) or unit_results.get(unit_type)
+        node_result = node_results.get(node_id)
+        ur = node_result or unit_results.get(unit_type)
         if ur:
             data["design"] = ur
-            data["params"] = ur.get("params_used") or data.get("params")
+            # Network node parameters are explicit user inputs. Do not replace
+            # sparse overrides with generated defaults after a run, otherwise
+            # an identical second run would have a different input hash.
+            if node_result is None:
+                data["params"] = ur.get("params_used") or data.get("params")
             data["qto_drivers"] = ur.get("qto_drivers") or {}
             data["needs_recalc"] = False
             node["data"] = data
@@ -387,7 +399,7 @@ def run_network_design(
         if node_params:
             validate_unit_params("network_gravity", unit_type, node_params)
     inputs = _project_snapshot(project)
-    graph = _graph_snapshot(net, warnings)
+    graph = _graph_snapshot(net, warnings, include_node_params=True)
     result = run_network_graph(project_to_design_input(project), network_nodes, network_edges)
     message = result.message
     if warnings:
