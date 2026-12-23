@@ -3,7 +3,7 @@ import { FormEvent, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
 
-type Props = { isAuthenticated: boolean; isAdmin?: boolean };
+type Props = { isAuthenticated: boolean; isAdmin?: boolean; canCreate?: boolean };
 
 const standardNames: Record<string, string> = {
   dwa_a131: "DWA-A 131",
@@ -16,7 +16,7 @@ const dateLabel = (value?: string) => {
   return new Date(value).toLocaleDateString("fa-IR", { year: "numeric", month: "short", day: "numeric" });
 };
 
-export default function ProjectListPage({ isAuthenticated, isAdmin = false }: Props) {
+export default function ProjectListPage({ isAuthenticated, isAdmin = false, canCreate = true }: Props) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [name, setName] = useState("تصفیه‌خانه نمونه شهری");
@@ -81,7 +81,7 @@ export default function ProjectListPage({ isAuthenticated, isAdmin = false }: Pr
           <h1>طراحی مهندسی،<br /><em>از ایده تا اجرا.</em></h1>
           <p>محیط یکپارچه طراحی فرایندی تصفیه‌خانه فاضلاب؛ از تعریف مبانی و ترسیم فلوشیت تا محاسبات، شبکه جمع‌آوری، متره و گزارش‌های قابل ردیابی.</p>
           <div className="dashboard-hero-actions">
-            {isAuthenticated ? <button className="dashboard-primary-cta" type="button" onClick={() => { setShowCreate(true); document.getElementById("create-project")?.scrollIntoView({ behavior: "smooth", block: "center" }); }}>＋ ایجاد پروژه جدید</button> : <button className="dashboard-primary-cta" type="button" onClick={() => window.dispatchEvent(new Event("wwtp:open-login"))}>ورود به محیط مهندسی ←</button>}
+            {isAuthenticated && canCreate ? <button className="dashboard-primary-cta" type="button" onClick={() => { setShowCreate(true); document.getElementById("create-project")?.scrollIntoView({ behavior: "smooth", block: "center" }); }}>＋ ایجاد پروژه جدید</button> : isAuthenticated ? <span className="dashboard-hero-note">دسترسی شما فقط برای مشاهده پروژه‌هاست.</span> : <button className="dashboard-primary-cta" type="button" onClick={() => window.dispatchEvent(new Event("wwtp:open-login"))}>ورود به محیط مهندسی ←</button>}
             <span className="dashboard-hero-note"><span className="dashboard-shield">✓</span> محاسبات مستند و قابل بازبینی</span>
           </div>
         </div>
@@ -114,7 +114,7 @@ export default function ProjectListPage({ isAuthenticated, isAdmin = false }: Pr
 
       <div className="dashboard-section-heading">
         <div><span className="dashboard-section-kicker">YOUR ENGINEERING WORK</span><h2>فضای پروژه‌ها</h2><p>پروژه‌های اخیر را ادامه دهید یا یک طراحی تازه را آغاز کنید.</p></div>
-        {isAuthenticated && <button className="dashboard-outline-cta" type="button" onClick={() => { setShowCreate(true); document.getElementById("create-project")?.scrollIntoView({ behavior: "smooth", block: "center" }); }}>＋ پروژه جدید</button>}
+        {isAuthenticated && canCreate && <button className="dashboard-outline-cta" type="button" onClick={() => { setShowCreate(true); document.getElementById("create-project")?.scrollIntoView({ behavior: "smooth", block: "center" }); }}>＋ پروژه جدید</button>}
       </div>
 
       <section className="dashboard-work-grid">
@@ -156,10 +156,10 @@ export default function ProjectListPage({ isAuthenticated, isAdmin = false }: Pr
             <label>ظرفیت متوسط (m³/day)<input type="number" min={1} max={10000000} value={capacity} onChange={(event) => setCapacity(Number(event.target.value))} required /></label>
             <label>مرجع طراحی<select value={standardId} onChange={(event) => setStandardId(event.target.value)}>{standards.filter((standard) => standard.id !== "network_gravity").map((standard) => <option key={standard.id} value={standard.id}>{standard.name_fa} · {standard.reference?.edition || standard.maturity}</option>)}</select></label>
             {standards.find((standard) => standard.id === standardId)?.reference && <div className="dashboard-reference-note"><span>✓</span><div><strong>{standards.find((standard) => standard.id === standardId)?.reference?.title_fa}</strong><small>وضعیت پیاده‌سازی: {standards.find((standard) => standard.id === standardId)?.reference?.implementation_status} · راستی‌آزمایی: {standards.find((standard) => standard.id === standardId)?.reference?.verification_status}</small></div></div>}
-            <button type="submit" className="dashboard-primary-cta full" disabled={!isAuthenticated || create.isPending || capacity <= 0}>{create.isPending ? "در حال ایجاد پروژه…" : "ایجاد پروژه و ورود به طراحی ←"}</button>
+            <button type="submit" className="dashboard-primary-cta full" disabled={!isAuthenticated || !canCreate || create.isPending || capacity <= 0}>{create.isPending ? "در حال ایجاد پروژه…" : "ایجاد پروژه و ورود به طراحی ←"}</button>
           </form>
           {create.isError && <p className="field-error" role="alert">{(create.error as Error).message}</p>}
-          {!isAuthenticated && <small className="dashboard-login-hint">برای ایجاد و ذخیره پروژه، ابتدا وارد سامانه شوید.</small>}
+          {!isAuthenticated ? <small className="dashboard-login-hint">برای ایجاد و ذخیره پروژه، ابتدا وارد سامانه شوید.</small> : !canCreate ? <small className="dashboard-login-hint">نقش مشاهده‌گر اجازه ایجاد پروژه جدید ندارد.</small> : null}
         </aside>
       </section>
 
