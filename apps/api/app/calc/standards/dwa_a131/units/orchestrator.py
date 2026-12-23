@@ -73,10 +73,39 @@ def run_asp_train(data: DesignInput) -> DesignResult:
     unit_results = {u.unit_type: u.to_dict() for u in units}
     all_traces = [peak_tr] + [t for u in units for t in u.traces]
 
+    pollutant_loads = []
+    for parameter, label, influent_concentration, effluent_concentration in (
+        ("BOD", "BOD₅", data.bod_mg_l, stream.get("bod_mg_l")),
+        ("COD", "COD", data.cod_mg_l, stream.get("cod_mg_l")),
+        ("TSS", "TSS", data.tss_mg_l, stream.get("tss_mg_l")),
+    ):
+        if effluent_concentration is None:
+            continue
+        influent_load = data.q_avg * float(influent_concentration) / 1000.0
+        effluent_load = data.q_avg * float(effluent_concentration) / 1000.0
+        removed_load = influent_load - effluent_load
+        pollutant_loads.append({
+            "parameter": parameter,
+            "label_fa": label,
+            "influent_mg_l": float(influent_concentration),
+            "effluent_mg_l": float(effluent_concentration),
+            "influent_kg_d": influent_load,
+            "effluent_kg_d": effluent_load,
+            "removed_kg_d": removed_load,
+            "removal_percent": (
+                removed_load / influent_load * 100.0
+                if influent_load > 0 else None
+            ),
+        })
+
     mass_balance = {
+        "status": "partial",
+        "flow_m3_d": data.q_avg,
+        "flow_peak_m3_d": data.q_peak,
         "influent": {
             "Q": data.q_avg,
             "BOD": data.bod_mg_l,
+            "COD": data.cod_mg_l,
             "TSS": data.tss_mg_l,
         },
         "after_primary": {
@@ -85,12 +114,18 @@ def run_asp_train(data: DesignInput) -> DesignResult:
         },
         "effluent": {
             "BOD": stream.get("bod_mg_l"),
+            "COD": stream.get("cod_mg_l"),
             "TSS": stream.get("tss_mg_l"),
         },
+        "pollutant_loads": pollutant_loads,
         "sludge": {
             "WAS_m3_d": was,
             "thickened_m3_d": sludge,
         },
+        "coverage_note": (
+            "بار جرمی BOD، COD و TSS از دبی متوسط و غلظت‌های مدل مقدماتی محاسبه شده است. "
+            "موازنه کامل جامدات، نیتروژن، فسفر، جریان‌های برگشتی و گاز هاضم در این نسخه بسته نمی‌شود."
+        ),
     }
 
     return DesignResult(
