@@ -25,6 +25,12 @@ export default function App() {
   const [authNotice, setAuthNotice] = useState("");
 
   useEffect(() => {
+    const openLogin = () => { setAuthNotice(""); setLoginOpen(true); };
+    window.addEventListener("wwtp:open-login", openLogin);
+    return () => window.removeEventListener("wwtp:open-login", openLogin);
+  }, []);
+
+  useEffect(() => {
     if (!session?.access_token) return;
     let mounted = true;
     api.me().then((profile) => {
@@ -102,7 +108,7 @@ export default function App() {
       )}
       <main className={isWorkspace ? "main workspace-main" : "main"}>
         <Routes>
-          <Route path="/" element={<ProjectListPage isAuthenticated={Boolean(session)} />} />
+          <Route path="/" element={<ProjectListPage isAuthenticated={Boolean(session)} isAdmin={session?.role === "admin"} />} />
           <Route path="/projects/:id" element={<ProjectPage isAuthenticated={Boolean(session)} />} />
           <Route path="/admin/users" element={session?.role === "admin" ? <AdminUsersPage currentUsername={session.username} currentUserId={session.user_id ?? null} /> : <Navigate to="/" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
