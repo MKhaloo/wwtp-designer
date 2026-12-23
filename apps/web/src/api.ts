@@ -89,6 +89,40 @@ export type Project = {
   unit_params?: Record<string, Record<string, unknown>>;
 };
 
+
+export type AdminUser = {
+  id: number;
+  username: string;
+  email: string | null;
+  full_name: string;
+  role: "admin" | "engineer" | "viewer";
+  is_active: boolean;
+  must_change_password: boolean;
+  created_at: string;
+  updated_at: string;
+  last_login_at: string | null;
+  project_count: number;
+};
+
+export type AdminProject = {
+  id: number;
+  name: string;
+  capacity_m3_d: number;
+  standard_id: string;
+  owner_id: number | null;
+  owner_username: string | null;
+  member_count: number;
+  updated_at: string;
+};
+
+export type ProjectMember = {
+  user_id: number;
+  username: string;
+  full_name: string;
+  role: "editor" | "viewer";
+  created_at: string;
+};
+
 export type Flowsheet = {
   project_id: number;
   nodes: Node[];
@@ -198,6 +232,29 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ username, password }),
     }),
+  me: () => request<{ user_id: number | null; username: string; email: string | null; role: string; full_name: string; must_change_password: boolean }>("/api/auth/me"),
+  changePassword: (current_password: string, new_password: string) =>
+    request<{ status: string; must_change_password: boolean }>("/api/auth/change-password", {
+      method: "POST",
+      body: JSON.stringify({ current_password, new_password }),
+    }),
+  adminUsers: () => request<AdminUser[]>("/api/admin/users"),
+  createUser: (body: { username: string; full_name: string; email?: string | null; role: "admin" | "engineer" | "viewer"; password: string }) =>
+    request<AdminUser>("/api/admin/users", { method: "POST", body: JSON.stringify(body) }),
+  updateUser: (id: number, body: Partial<Pick<AdminUser, "full_name" | "email" | "role" | "is_active">>) =>
+    request<AdminUser>(`/api/admin/users/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  resetUserPassword: (id: number, new_password: string) =>
+    request<{ status: string; must_change_password: boolean }>(`/api/admin/users/${id}/reset-password`, {
+      method: "POST", body: JSON.stringify({ new_password }),
+    }),
+  adminProjects: () => request<AdminProject[]>("/api/admin/projects"),
+  projectMembers: (projectId: number) => request<ProjectMember[]>(`/api/admin/projects/${projectId}/members`),
+  setProjectMember: (projectId: number, userId: number, role: "editor" | "viewer") =>
+    request<{ project_id: number; user_id: number; username: string; full_name: string; role: string }>(
+      `/api/admin/projects/${projectId}/members/${userId}`, { method: "PUT", body: JSON.stringify({ role }) },
+    ),
+  removeProjectMember: (projectId: number, userId: number) =>
+    request<void>(`/api/admin/projects/${projectId}/members/${userId}`, { method: "DELETE" }),
   standards: () => request<Standard[]>("/api/standards"),
   standardReferences: () => request<ReferenceMetadata[]>("/api/standards/references"),
   unitCatalog: () => request<UnitCatalogItem[]>("/api/unit-catalog"),
