@@ -84,7 +84,7 @@ const defaults: Basis = {
 type Metric = { label: string; value: number | string; unit?: string };
 type UnitResult = { id: string; title: string; subtitle: string; metrics: Metric[]; formula: string; note?: string };
 type Calculation = {
-  qPeak: number; qMin: number; bodLoad: number; codLoad: number; tssLoad: number;
+  qPeak: number; qMin: number; bodLoad: number; codLoad: number; tssLoad: number; tnLoad: number; tpLoad: number;
   units: UnitResult[]; afterPrimary: { bod: number; tss: number }; effluent: { bod: number; tss: number };
   ras: number; was: number; thickened: number; totalConcrete: number; totalExcavation: number;
   oxygen: number; blowerPower: number; chlorine: number;
@@ -279,7 +279,7 @@ function calculate(b: Basis): Calculation {
   ], "P = ρ × g × Q × H / η", "برآورد نمونه؛ افت مسیر، منحنی سیستم، NPSH و انتخاب پمپ بررسی نشده‌اند.", pumpConcrete, pumpExcavation);
 
   return {
-    qPeak, qMin, bodLoad: q * b.bod / 1000, codLoad: q * b.cod / 1000, tssLoad: q * b.tss / 1000,
+    qPeak, qMin, bodLoad: q * b.bod / 1000, codLoad: q * b.cod / 1000, tssLoad: q * b.tss / 1000, tnLoad: q * b.tn / 1000, tpLoad: q * b.tp / 1000,
     units, afterPrimary: { bod: primaryBod, tss: primaryTss },
     effluent: { bod: b.bodOut, tss: b.tssOut }, ras, was, thickened,
     totalConcrete: round(totalConcrete), totalExcavation: round(totalExcavation),
@@ -428,7 +428,7 @@ export default function GitHubPagesApp() {
               <NumberField label="دمای طراحی" value={basis.temperature} unit="°C" min={1} max={40} onChange={(v) => set("temperature", v)} />
               <NumberField label="ارتفاع از سطح دریا" value={basis.elevation} unit="m" min={-400} max={6000} onChange={(v) => set("elevation", v)} />
             </div>
-            <div className="gh-panel-footer"><span>بار آلودگی ورودی بر اساس دبی متوسط و غلظت ورودی محاسبه می‌شود.</span><strong>واحدها: mg/L · m³/d</strong></div>
+            <div className="gh-panel-footer"><span>بار BOD/COD/TSS/TN/TP از دبی متوسط محاسبه می‌شود؛ طراحی حذف TN/TP و اصلاحات دما/ارتفاع در این نسخه اجرا نشده است.</span><strong>واحدها: mg/L · m³/d</strong></div>
           </div>
 
           <div className="gh-advanced-toggle">
@@ -533,6 +533,9 @@ export default function GitHubPagesApp() {
           <div className="gh-panel gh-summary-panel">
             <div className="gh-panel-title"><div><span className="gh-step">Σ</span><div><strong>جمع‌بندی و موازنه مقدماتی</strong><small>Design summary · indicative quantities</small></div></div></div>
             <div className="gh-summary-grid">
+              <div><small>دبی حداقل</small><strong>{fmt(result.qMin, 0)} <i>m³/d</i></strong></div>
+              <div><small>بار TN ورودی</small><strong>{fmt(result.tnLoad, 1)} <i>kg/d</i></strong></div>
+              <div><small>بار TP ورودی</small><strong>{fmt(result.tpLoad, 1)} <i>kg/d</i></strong></div>
               <div><small>BOD پس از ته‌نشینی اولیه</small><strong>{fmt(result.afterPrimary.bod)} <i>mg/L</i></strong></div>
               <div><small>TSS پس از ته‌نشینی اولیه</small><strong>{fmt(result.afterPrimary.tss)} <i>mg/L</i></strong></div>
               <div><small>BOD هدف خروجی</small><strong>{fmt(result.effluent.bod)} <i>mg/L</i></strong></div>
