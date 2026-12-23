@@ -1,9 +1,12 @@
 export type AuthSession = {
   access_token: string;
   token_type: string;
+  user_id: number | null;
   username: string;
-  role: string;
+  email?: string | null;
+  role: "admin" | "engineer" | "viewer" | string;
   full_name: string;
+  must_change_password: boolean;
 };
 
 export const AUTH_STORAGE_KEY = "nww.auth.session.v1";
