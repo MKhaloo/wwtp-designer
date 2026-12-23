@@ -170,7 +170,13 @@ jobs:
           assets = re.findall(r'(?:src|href)="([^"]+\.(?:js|css))"', html)
           js_assets = [asset for asset in assets if asset.endswith(".js")]
           assert js_assets, html
-          js_url = js_assets[0] if js_assets[0].startswith("http") else site.rstrip("/") + "/" + js_assets[0].lstrip("/")
+          asset = js_assets[0]
+          if asset.startswith("http"):
+              js_url = asset
+          elif asset.startswith("/"):
+              js_url = "https://mkhaloo.github.io" + asset
+          else:
+              js_url = site + asset
           with urllib.request.urlopen(js_url, timeout=30) as response:
               bundle = response.read().decode("utf-8", errors="replace")
           assert api in bundle, "Published JavaScript bundle does not contain the production API URL"
