@@ -284,6 +284,69 @@ def build_pdf(project: Project, design: DesignRun | None, boq: list[BoqLine]) ->
             unit_table.setStyle(_table_style(header=True))
             story.append(KeepTogether([_p(f"{label} ({unit_type})", styles, "subheading"), unit_table]))
 
+        mass_balance = design.mass_balance or {}
+        pollutant_loads = mass_balance.get("pollutant_loads") or []
+        if pollutant_loads:
+            story.append(_p("بار جرمی آلاینده‌ها", styles, "heading"))
+            load_rows = [[
+                _p("آلاینده", styles),
+                _p("ورودی kg/d", styles),
+                _p("خروجی kg/d", styles),
+                _p("حذف kg/d", styles),
+                _p("حذف %", styles),
+            ]]
+            for item in pollutant_loads:
+                load_rows.append([
+                    _p(item.get("label_fa") or item.get("parameter"), styles),
+                    _p(item.get("influent_kg_d"), styles),
+                    _p(item.get("effluent_kg_d"), styles),
+                    _p(item.get("removed_kg_d"), styles),
+                    _p(item.get("removal_percent"), styles),
+                ])
+            load_table = Table(load_rows, colWidths=[30 * mm, 31 * mm, 31 * mm, 31 * mm, 25 * mm], repeatRows=1, hAlign="RIGHT")
+            load_table.setStyle(_table_style(header=True))
+            story.extend([load_table, Spacer(1, 2 * mm)])
+            if mass_balance.get("coverage_note"):
+                story.append(_p(mass_balance["coverage_note"], styles, "warning"))
+
+        profile = mass_balance.get("hydraulic_profile") or {}
+        segments = profile.get("segments") or []
+        if segments:
+            story.extend([PageBreak(), _p("پروفیل هیدرولیکی مقدماتی شبکه", styles, "heading")])
+            story.append(_p(
+                f"روش: {profile.get('method', '-')} · تعداد لوله: {profile.get('pipe_count', 0)} · طول کل: {_fmt(profile.get('total_length_m'))} m",
+                styles,
+                "body_ltr",
+            ))
+            profile_rows = [[
+                _p("لوله", styles), _p("DN mm", styles), _p("Q L/s", styles),
+                _p("شیب", styles), _p("V m/s", styles), _p("y/D", styles),
+                _p("کف ابتدا m", styles), _p("کف انتها m", styles),
+            ]]
+            for item in segments:
+                profile_rows.append([
+                    _p(item.get("label") or item.get("node_id"), styles),
+                    _p(item.get("diameter_mm"), styles),
+                    _p(item.get("design_flow_lps"), styles),
+                    _p(item.get("slope"), styles),
+                    _p(item.get("velocity_mps"), styles),
+                    _p(item.get("fill_ratio"), styles),
+                    _p(item.get("upstream_invert_m"), styles),
+                    _p(item.get("downstream_invert_m"), styles),
+                ])
+            profile_table = Table(
+                profile_rows,
+                colWidths=[27 * mm, 17 * mm, 18 * mm, 15 * mm, 17 * mm, 15 * mm, 27 * mm, 27 * mm],
+                repeatRows=1,
+                hAlign="RIGHT",
+            )
+            profile_table.setStyle(_table_style(header=True))
+            story.extend([profile_table, Spacer(1, 2 * mm)])
+            for warning in profile.get("warnings") or []:
+                story.append(_p(f"هشدار: {warning}", styles, "warning"))
+            for limitation in profile.get("limitations") or []:
+                story.append(_p(f"محدودیت: {limitation}", styles, "small"))
+
         traces = list(design.traces or [])
         if traces:
             story.extend([PageBreak(), _p("ردپای محاسبات و مراجع", styles, "heading")])
@@ -378,6 +441,7 @@ def build_excel(
     boq: list[BoqLine],
     traces: list[dict[str, Any]] | None = None,
     unit_results: dict | None = None,
+    mass_balance: dict | None = None,
 ) -> bytes:
     wb = Workbook()
     summary = wb.active
@@ -433,6 +497,95 @@ def build_excel(
             ]
         )
     _style_sheet(ws3, [22, 35, 35, 55, 18, 70], freeze="A2")
+
+    analysis = mass_balance or {}
+    pollutant_loads = analysis.get("pollutant_loads") or []
+    if pollutant_loads:
+        ws4 = wb.create_sheet("Mass Balance")
+        ws4.append(["Parameter", "Influent (mg/L)", "Effluent (mg/L)", "Influent (kg/d)", "Effluent (kg/d)", "Removed (kg/d)", "Removal (%)"])
+        for item in pollutant_loads:
+            ws4.append([
+                _excel_safe(item.get("parameter")),
+                item.get("influent_mg_l"),
+                item.get("effluent_mg_l"),
+                item.get("influent_kg_d"),
+                item.get("effluent_kg_d"),
+                item.get("removed_kg_d"),
+                item.get("removal_percent"),
+            ])
+        _style_sheet(ws4, [18, 20, 20, 22, 22, 20, 16], freeze="A2")
+        if analysis.get("coverage_note"):
+            ws4.append(["Coverage note", _excel_safe(analysis["coverage_note"])])
+    
+    profile = analysis.get("hydraulic_profile") or {}
+    segments = profile.get("segments") or []
+    if segments:
+        ws5 = wb.create_sheet("Hydraulic Profile")
+        ws5.append([
+            "Node ID", "Pipe", "Upstream", "Downstream", "Length (m)", "DN (mm)",
+            "Q (L/s)", "Slope (m/m)", "Manning n", "Velocity (m/s)", "Depth (m)",
+            "Fill ratio", "Full Q (L/s)", "Max free-surface Q (L/s)",
+            "Upstream invert (m)", "Downstream invert (m)", "Water level start (m)",
+            "Water level end (m)", "Hydraulic status", "Warnings",
+        ])
+        for item in segments:
+            ws5.append([
+                _excel_safe(item.get("node_id")),
+                _excel_safe(item.get("label")),
+                _excel_safe(item.get("upstream_label")),
+                _excel_safe(item.get("downstream_label")),
+                item.get("length_m"),
+                item.get("diameter_mm"),
+                item.get("design_flow_lps"),
+                item.get("slope"),
+                item.get("manning_n"),
+                item.get("velocity_mps"),
+                item.get("depth_m"),
+                item.get("fill_ratio"),
+                item.get("full_flow_lps"),
+                item.get("max_partial_flow_lps"),
+                item.get("upstream_invert_m"),
+                item.get("downstream_invert_m"),
+                item.get("water_level_start_m"),
+                item.get("water_level_end_m"),
+                _excel_safe(item.get("hydraulic_status")),
+                _excel_safe("؛ ".join(item.get("warnings") or [])),
+            ])
+        _style_sheet(ws5, [18, 22, 22, 22, 14, 12, 12, 14, 12, 15, 13, 13, 16, 22, 20, 20, 22, 22, 18, 60], freeze="A2")
+
+        flow_rows = profile.get("flow_balance") or []
+        if flow_rows:
+            ws6 = wb.create_sheet("Junction Balance")
+            ws6.append(["Node ID", "Node", "Incoming (L/s)", "Lateral (L/s)", "Outgoing (L/s)", "Residual (L/s)", "Tolerance (L/s)", "Status", "Warnings"])
+            for item in flow_rows:
+                ws6.append([
+                    _excel_safe(item.get("node_id")),
+                    _excel_safe(item.get("label")),
+                    item.get("incoming_lps"),
+                    item.get("lateral_inflow_lps"),
+                    item.get("outgoing_lps"),
+                    item.get("residual_lps"),
+                    item.get("tolerance_lps"),
+                    _excel_safe(item.get("status")),
+                    _excel_safe("؛ ".join(item.get("warnings") or [])),
+                ])
+            _style_sheet(ws6, [18, 24, 18, 18, 18, 18, 18, 14, 60], freeze="A2")
+
+    node_results = analysis.get("node_results") or {}
+    if node_results:
+        ws7 = wb.create_sheet("Network Node Results")
+        ws7.append(["Node ID", "Node", "Unit Type", "Result", "Value"])
+        for node_id, payload in node_results.items():
+            result_keys = set(payload) - {"node_id", "node_label", "unit_type", "label_fa", "params_used", "qto_drivers", "stream_out"}
+            for key in sorted(result_keys):
+                ws7.append([
+                    _excel_safe(node_id),
+                    _excel_safe(payload.get("node_label")),
+                    _excel_safe(payload.get("unit_type")),
+                    _excel_safe(key),
+                    _excel_safe(payload.get(key)),
+                ])
+        _style_sheet(ws7, [18, 28, 22, 32, 60], freeze="A2")
 
     out = io.BytesIO()
     wb.save(out)
