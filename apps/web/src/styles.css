@@ -2280,3 +2280,29 @@ button.session-control { text-align: right; }
   font-size: .65rem;
   font-weight: 700;
 }
+
+/* Engineering governance */
+.governance-panel { width: min(1120px, 96vw); max-height: 92dvh; overflow: auto; }
+.gov-create { display: flex; align-items: end; gap: .8rem; padding: .9rem; margin: .6rem 0; border: 1px solid #dce9e7; border-radius: 12px; background: #f7fbfa; }
+.gov-create label { flex: 1; }
+.gov-columns { display: grid; grid-template-columns: minmax(230px, .75fr) minmax(0, 1.25fr); gap: 1rem; }
+.gov-list { display: grid; gap: .45rem; align-content: start; max-height: 60vh; overflow: auto; }
+.gov-version { display: grid; gap: .25rem; text-align: start; padding: .8rem; border: 1px solid #dce9e7; background: white; border-radius: 12px; color: #264d55; }
+.gov-version.selected { border-color: #16877e; background: #eef8f4; }
+.gov-version strong { font-size: .88rem; }
+.gov-version span { font-size: .75rem; color: #16877e; }
+.gov-version small { font-size: .65rem; color: #728b91; }
+.gov-detail { min-width: 0; border: 1px solid #dce9e7; padding: 1rem; border-radius: 14px; }
+.gov-detail h3 { margin: .4rem 0; }
+.gov-detail pre { max-height: 300px; overflow: auto; background: #f4f7f7; border-radius: 8px; padding: .7rem; font-size: .73rem; text-align: left; }
+.gov-detail summary { cursor: pointer; padding: .65rem 0; }
+.gov-controls { display: flex; gap: .4rem; flex-wrap: wrap; margin: .45rem 0; }
+.gov-decision, .gov-restore { padding: .8rem 0; border-top: 1px solid #e1ecea; margin-top: .7rem; }
+.gov-decision textarea { min-height: 90px; width: 100%; }
+.gov-table { overflow: auto; }
+.gov-table table { width: 100%; border-collapse: collapse; text-align: right; font-size: .78rem; }
+.gov-table th { background: #f0f7f5; color: #53737a; }
+.gov-table td, .gov-table th { padding: .7rem; border-bottom: 1px solid #e3edeb; vertical-align: top; }
+.gov-table td code { font-size: .68rem; overflow-wrap: anywhere; }
+.gov-table td:nth-child(3) { white-space: nowrap; }
+@media(max-width:760px) { .gov-columns {grid-template-columns: 1fr;} .gov-list {max-height: 35vh;} .gov-create {flex-direction:column;align-items:stretch;} }
