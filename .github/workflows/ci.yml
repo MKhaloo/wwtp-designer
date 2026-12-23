@@ -50,6 +50,11 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Build GitHub Pages edition
+        env:
+          VITE_GITHUB_PAGES: "true"
+        run: npm run build:pages
+
   containers:
     runs-on: ubuntu-latest
     needs: [api, web]
