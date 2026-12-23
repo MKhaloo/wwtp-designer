@@ -121,3 +121,13 @@ def test_network_design_uses_per_node_parameters_and_exports_profile(client):
     assert "Hydraulic Profile" in workbook.sheetnames
     assert "Junction Balance" in workbook.sheetnames
     assert "Network Node Results" in workbook.sheetnames
+    profile_sheet = workbook["Hydraulic Profile"]
+    headers = [cell.value for cell in next(profile_sheet.iter_rows(min_row=1, max_row=1))]
+    assert "Water level start (m)" in headers
+    assert "Water level end (m)" in headers
+
+    pdf = client.get(
+        f"/api/projects/{project_id}/reports/pdf?kind=network&design_run_id={body['id']}"
+    )
+    assert pdf.status_code == 200
+    assert pdf.content.startswith(b"%PDF")
