@@ -28,6 +28,7 @@ function number(value: unknown, digits = 2): string {
 }
 
 function percent(value: unknown): string {
+  if (value === null || value === undefined || value === "") return "—";
   const parsed = Number(value);
   return Number.isFinite(parsed) ? number(parsed, 1) + "٪" : "—";
 }

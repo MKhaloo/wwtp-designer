@@ -68,15 +68,30 @@ def circular_pipe_hydraulics(
         diameter_m, diameter_m, slope, manning_n
     )
 
-    # Circular open-channel discharge peaks below a full pipe. Sample the
-    # monotonic rising branch to bracket that maximum without external deps.
-    upper_ratio = 0.94
-    samples = 240
-    candidates = [
-        _manning_at_depth(diameter_m, diameter_m * upper_ratio * index / samples, slope, manning_n)[0]
-        for index in range(1, samples + 1)
-    ]
-    max_partial_flow = max(candidates, default=0.0)
+    # Circular open-channel discharge peaks just below a full pipe.
+    # Golden-section maximization locates the peak; the subsequent bisection
+    # is restricted to the monotonic rising branch.
+    left, right = 0.80, 0.94
+    golden = (sqrt(5.0) - 1.0) / 2.0
+    x1 = right - golden * (right - left)
+    x2 = left + golden * (right - left)
+    q1 = _manning_at_depth(diameter_m, diameter_m * x1, slope, manning_n)[0]
+    q2 = _manning_at_depth(diameter_m, diameter_m * x2, slope, manning_n)[0]
+    for _ in range(72):
+        if q1 < q2:
+            left = x1
+            x1, q1 = x2, q2
+            x2 = left + golden * (right - left)
+            q2 = _manning_at_depth(diameter_m, diameter_m * x2, slope, manning_n)[0]
+        else:
+            right = x2
+            x2, q2 = x1, q1
+            x1 = right - golden * (right - left)
+            q1 = _manning_at_depth(diameter_m, diameter_m * x1, slope, manning_n)[0]
+    upper_ratio = (left + right) / 2.0
+    max_partial_flow = _manning_at_depth(
+        diameter_m, diameter_m * upper_ratio, slope, manning_n
+    )[0]
     if flow_m3_s > max_partial_flow * (1.0 + 1e-9):
         return {
             "hydraulic_status": "surcharge",
