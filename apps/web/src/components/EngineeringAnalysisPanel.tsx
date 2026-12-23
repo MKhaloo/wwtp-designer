@@ -21,6 +21,7 @@ function list(value: unknown): RecordValue[] {
 }
 
 function number(value: unknown, digits = 2): string {
+  if (value === null || value === undefined || value === "") return "—";
   const parsed = Number(value);
   return Number.isFinite(parsed)
     ? parsed.toLocaleString("fa-IR", { maximumFractionDigits: digits, minimumFractionDigits: 0 })
@@ -55,8 +56,8 @@ function HydraulicProfile({ mass }: { mass: RecordValue }) {
       <div className="engineering-summary-grid">
         <Metric label="تعداد لوله‌ها" value={number(profile.pipe_count, 0)} />
         <Metric label="طول کل مسیر" value={number(profile.total_length_m)} unit="m" />
-        <Metric label="حداکثر پرشدگی" value={percent(Number(profile.max_fill_ratio) * 100)} tone={Number(profile.max_fill_ratio) > 0.8 ? "metric-warning" : ""} />
-        <Metric label="حداقل سرعت" value={number(profile.min_velocity_mps)} unit="m/s" tone={Number(profile.min_velocity_mps) < 0.6 ? "metric-warning" : ""} />
+        <Metric label="حداکثر پرشدگی" value={percent(profile.max_fill_ratio === null || profile.max_fill_ratio === undefined ? null : Number(profile.max_fill_ratio) * 100)} tone={profile.max_fill_ratio !== null && profile.max_fill_ratio !== undefined && Number(profile.max_fill_ratio) > 0.8 ? "metric-warning" : ""} />
+        <Metric label="حداقل سرعت" value={number(profile.min_velocity_mps)} unit="m/s" tone={profile.min_velocity_mps !== null && profile.min_velocity_mps !== undefined && Number(profile.min_velocity_mps) < 0.6 ? "metric-warning" : ""} />
         <Metric label="تعداد هشدارها" value={number(profile.warning_count, 0)} tone={warnings.length ? "metric-warning" : "metric-good"} />
       </div>
 
@@ -99,7 +100,7 @@ function HydraulicProfile({ mass }: { mass: RecordValue }) {
                   <td>{number(item.depth_m)}</td>
                   <td>
                     <span className={"engineering-value-tag " + (Number(item.fill_ratio) > 0.8 ? "warning" : "")}>
-                      {percent(Number(item.fill_ratio) * 100)}
+                      {percent(item.fill_ratio === null || item.fill_ratio === undefined ? null : Number(item.fill_ratio) * 100)}
                     </span>
                   </td>
                   <td>{number(item.upstream_invert_m)} / {number(item.downstream_invert_m)}</td>
