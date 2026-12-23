@@ -137,6 +137,7 @@ class ProjectOut(ProjectCreate):
 
 class UnitParamsUpdate(ApiModel):
     unit_type: str | None = None
+    node_id: str | None = Field(default=None, min_length=1, max_length=120)
     params: dict[str, Any]
 
 

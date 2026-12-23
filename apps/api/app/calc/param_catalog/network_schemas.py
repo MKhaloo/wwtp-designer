@@ -22,6 +22,7 @@ NETWORK_UNIT_SCHEMAS: dict[str, UnitSchema] = {
             _p(key="diameter_m", label_fa="قطر داخلی", label_en="Diameter", unit="m", default=1.2, min=0.8, max=2.5, group="geometry"),
             _p(key="ground_elev_m", label_fa="تراز زمین", label_en="Ground elev", unit="m", default=100.0, group="geometry"),
             _p(key="invert_elev_m", label_fa="تراز کف", label_en="Invert", unit="m", default=97.5, group="geometry"),
+            _p(key="lateral_inflow_lps", label_fa="دبی ورودی جانبی", label_en="Lateral inflow", unit="L/s", default=0.0, min=0, max=1000, group="hydraulic"),
             _p(key="cover_type", label_fa="نوع دریچه", label_en="Cover", dtype="enum", default="heavy", options=["light", "heavy"], group="equipment"),
         ],
         outputs=[
