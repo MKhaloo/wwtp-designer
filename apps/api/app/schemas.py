@@ -1,5 +1,6 @@
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
+import re
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -14,9 +15,12 @@ class ApiModel(BaseModel):
 class TokenOut(ApiModel):
     access_token: str
     token_type: str = "bearer"
+    user_id: int | None = None
     username: str
+    email: str | None = None
     role: str
     full_name: str
+    must_change_password: bool = False
 
 
 class LoginIn(ApiModel):
@@ -198,3 +202,119 @@ class BoqLineOut(ApiModel):
     total_price: float
 
     model_config = ConfigDict(from_attributes=True, extra="forbid")
+
+
+
+class UserCreate(ApiModel):
+    username: str = Field(min_length=3, max_length=100, pattern=r"^[A-Za-z0-9._-]+$")
+    full_name: str = Field(min_length=2, max_length=160)
+    email: str | None = Field(default=None, max_length=254)
+    role: Literal["admin", "engineer", "viewer"] = "engineer"
+    password: str = Field(min_length=12, max_length=200)
+
+    @field_validator("username", mode="before")
+    @classmethod
+    def normalize_username(cls, value: Any) -> Any:
+        return value.strip().lower() if isinstance(value, str) else value
+
+    @field_validator("full_name", mode="before")
+    @classmethod
+    def clean_full_name(cls, value: Any) -> Any:
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def clean_email(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            value = value.strip().lower()
+            return value or None
+        return value
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, value: str | None) -> str | None:
+        if value and not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", value):
+            raise ValueError("نشانی ایمیل معتبر نیست")
+        return value
+
+    @field_validator("password")
+    @classmethod
+    def validate_password(cls, value: str) -> str:
+        if value.strip() != value or len(set(value)) < 5:
+            raise ValueError("رمز عبور باید ترکیبی و بدون فاصله ابتدا یا انتها باشد")
+        return value
+
+
+class UserUpdate(ApiModel):
+    full_name: str | None = Field(default=None, min_length=2, max_length=160)
+    email: str | None = Field(default=None, max_length=254)
+    role: Literal["admin", "engineer", "viewer"] | None = None
+    is_active: bool | None = None
+
+    @field_validator("full_name", "email", mode="before")
+    @classmethod
+    def clean_optional_text(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            value = value.strip()
+            return value.lower() if "@" in value else value
+        return value
+
+    @field_validator("email")
+    @classmethod
+    def validate_optional_email(cls, value: str | None) -> str | None:
+        if value and not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", value):
+            raise ValueError("نشانی ایمیل معتبر نیست")
+        return value
+
+
+class PasswordResetIn(ApiModel):
+    new_password: str = Field(min_length=12, max_length=200)
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_new_password(cls, value: str) -> str:
+        if value.strip() != value or len(set(value)) < 5:
+            raise ValueError("رمز عبور باید ترکیبی و بدون فاصله ابتدا یا انتها باشد")
+        return value
+
+
+class ChangePasswordIn(ApiModel):
+    current_password: str = Field(min_length=1, max_length=200)
+    new_password: str = Field(min_length=12, max_length=200)
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_new_password(cls, value: str) -> str:
+        if value.strip() != value or len(set(value)) < 5:
+            raise ValueError("رمز عبور باید ترکیبی و بدون فاصله ابتدا یا انتها باشد")
+        return value
+
+
+class UserOut(ApiModel):
+    id: int
+    username: str
+    email: str | None = None
+    full_name: str
+    role: str
+    is_active: bool
+    must_change_password: bool
+    created_at: datetime
+    updated_at: datetime
+    last_login_at: datetime | None = None
+    project_count: int = 0
+
+    model_config = ConfigDict(from_attributes=True, extra="forbid")
+
+
+class ProjectMemberOut(ApiModel):
+    user_id: int
+    username: str
+    full_name: str
+    role: Literal["editor", "viewer"]
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True, extra="forbid")
+
+
+class ProjectMemberUpdate(ApiModel):
+    role: Literal["editor", "viewer"]
