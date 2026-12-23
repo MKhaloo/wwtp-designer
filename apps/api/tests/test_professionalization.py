@@ -184,12 +184,17 @@ def test_production_settings_reject_insecure_auth_configuration():
         app_env="production",
         allow_anonymous_dev=False,
         secret_key="a-secure-production-secret-key-over-32-chars",
+        admin_password="a-secure-admin-password",
     )
     assert secure.app_env == "production"
 
 
 def test_stub_login_is_disabled_in_production(client, monkeypatch):
     monkeypatch.setattr(settings, "app_env", "production")
+    monkeypatch.setattr(settings, "admin_username", "site-admin")
+    monkeypatch.setattr(settings, "admin_password", type(settings.admin_password)("a-secure-admin-password"))
     response = client.post("/api/auth/login", json={"username": "engineer", "password": "engineer"})
-    assert response.status_code == 503
-    assert "احراز هویت سازمانی" in response.json()["detail"]
+    assert response.status_code == 401
+    valid = client.post("/api/auth/login", json={"username": "site-admin", "password": "a-secure-admin-password"})
+    assert valid.status_code == 200
+    assert valid.json()["role"] == "admin"
