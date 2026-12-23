@@ -29,7 +29,6 @@ jobs:
           DATABASE_URL: sqlite:///./test.db
           APP_ENV: test
           ALLOW_ANONYMOUS_DEV: "true"
-          SECRET_KEY: ci-only-secret-key-not-for-deployment
         run: python -m pytest -q
 
   web:
