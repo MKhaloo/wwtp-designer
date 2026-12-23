@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import model_validator
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 60 * 12
     database_url: str = "sqlite:///./wwtp.db"
     cors_origins: str = "http://localhost:5173,http://localhost:18080"
+    admin_username: str = "admin"
+    admin_password: SecretStr = SecretStr("")
+    admin_full_name: str = "مدیر سامانه"
 
     @model_validator(mode="after")
     def validate_security_posture(self):
@@ -28,6 +31,11 @@ class Settings(BaseSettings):
                 raise ValueError("SECRET_KEY must be changed in production")
             if len(self.secret_key) < 32:
                 raise ValueError("SECRET_KEY must contain at least 32 characters in production")
+            password = self.admin_password.get_secret_value()
+            if len(password) < 16:
+                raise ValueError("ADMIN_PASSWORD must contain at least 16 characters in production")
+            if not self.admin_username.strip():
+                raise ValueError("ADMIN_USERNAME must not be empty in production")
         return self
 
 
