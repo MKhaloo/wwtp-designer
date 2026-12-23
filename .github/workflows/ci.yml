@@ -69,3 +69,111 @@ jobs:
         run: docker build --tag wwtp-api:ci apps/api
       - name: Build web image
         run: docker build --tag wwtp-web:ci apps/web
+
+  live-smoke:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    needs: [api, web, containers]
+    steps:
+      - name: Wait for production API readiness
+        env:
+          API_BASE: https://wwtp-designer-api.onrender.com
+        run: |
+          for attempt in $(seq 1 18); do
+            status=$(curl --silent --show-error --output /tmp/ready.json --write-out "%{http_code}" "$API_BASE/ready" || true)
+            if [ "$status" = "200" ]; then
+              cat /tmp/ready.json
+              exit 0
+            fi
+            echo "API not ready yet (HTTP $status), attempt $attempt/18"
+            sleep 10
+          done
+          echo "Production API did not become ready in 3 minutes."
+          exit 1
+
+      - name: Verify production API routes and authentication boundary
+        env:
+          API_BASE: https://wwtp-designer-api.onrender.com
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import urllib.error
+          import urllib.request
+
+          base = os.environ["API_BASE"]
+
+          def get_json(path):
+              with urllib.request.urlopen(base + path, timeout=25) as response:
+                  assert response.status == 200, (path, response.status)
+                  return json.loads(response.read())
+
+          health = get_json("/health")
+          ready = get_json("/ready")
+          assert health["status"] == "ok", health
+          assert ready == {"status": "ready", "database": "ok", "schema": "ok"}, ready
+
+          standards = get_json("/api/standards")
+          units = get_json("/api/unit-catalog")
+          network_units = get_json("/api/network-unit-catalog")
+          assert len(standards) >= 4, standards
+          assert len(units) > 0, units
+          assert len(network_units) > 0, network_units
+
+          request = urllib.request.Request(base + "/api/projects")
+          try:
+              urllib.request.urlopen(request, timeout=25)
+              raise AssertionError("Unauthenticated project listing unexpectedly succeeded")
+          except urllib.error.HTTPError as error:
+              assert error.code == 401, (error.code, error.read().decode())
+
+          payload = json.dumps({"username": "invalid-smoke-user", "password": "invalid-smoke-password"}).encode()
+          request = urllib.request.Request(
+              base + "/api/auth/login",
+              data=payload,
+              headers={"Content-Type": "application/json"},
+              method="POST",
+          )
+          try:
+              urllib.request.urlopen(request, timeout=25)
+              raise AssertionError("Invalid login unexpectedly succeeded")
+          except urllib.error.HTTPError as error:
+              assert error.code == 401, (error.code, error.read().decode())
+
+          print({
+              "health": "ok",
+              "database_and_schema": "ready",
+              "standards": len(standards),
+              "plant_units": len(units),
+              "network_units": len(network_units),
+              "unauthenticated_projects": "401",
+              "invalid_login": "401",
+          })
+          PY
+
+      - name: Verify published frontend is wired to production API
+        env:
+          SITE_URL: https://mkhaloo.github.io/wwtp-designer/
+          API_BASE: https://wwtp-designer-api.onrender.com
+        run: |
+          python - <<'PY'
+          import os
+          import re
+          import urllib.request
+
+          site = os.environ["SITE_URL"]
+          api = os.environ["API_BASE"]
+          with urllib.request.urlopen(site, timeout=30) as response:
+              assert response.status == 200
+              html = response.read().decode("utf-8")
+          assert "WWTP Designer" in html, html[:500]
+          assets = re.findall(r'(?:src|href)="([^"]+\.(?:js|css))"', html)
+          js_assets = [asset for asset in assets if asset.endswith(".js")]
+          assert js_assets, html
+          js_url = js_assets[0] if js_assets[0].startswith("http") else site.rstrip("/") + "/" + js_assets[0].lstrip("/")
+          with urllib.request.urlopen(js_url, timeout=30) as response:
+              bundle = response.read().decode("utf-8", errors="replace")
+          assert api in bundle, "Published JavaScript bundle does not contain the production API URL"
+          print({"frontend": "HTTP 200", "bundle": js_url, "api_base": api})
+          PY
+
