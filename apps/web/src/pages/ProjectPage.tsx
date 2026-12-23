@@ -36,7 +36,9 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "خطای پیش‌بینی‌نشده";
 }
 
-export default function ProjectPage() {
+type Props = { isAuthenticated: boolean };
+
+export default function ProjectPage({ isAuthenticated }: Props) {
   const { id } = useParams();
   const projectId = Number(id);
   const validProjectId = Number.isInteger(projectId) && projectId > 0;
@@ -46,16 +48,16 @@ export default function ProjectPage() {
   const [qtoByMode, setQtoByMode] = useState<Record<Mode, QtoItem[]>>({ wwtp: [], network: [] });
   const [estimateByMode, setEstimateByMode] = useState<Record<Mode, BoqLine[]>>({ wwtp: [], network: [] });
 
-  const projectQuery = useQuery({ queryKey: ["project", projectId], queryFn: () => api.getProject(projectId), enabled: validProjectId });
+  const projectQuery = useQuery({ queryKey: ["project", projectId], queryFn: () => api.getProject(projectId), enabled: validProjectId && isAuthenticated, retry: false });
   const standardsQuery = useQuery({ queryKey: ["standards"], queryFn: api.standards });
   const flowsheetQuery = useQuery({
-    queryKey: ["flowsheet", projectId], queryFn: () => api.getFlowsheet(projectId), enabled: validProjectId, refetchOnWindowFocus: false,
+    queryKey: ["flowsheet", projectId], queryFn: () => api.getFlowsheet(projectId), enabled: validProjectId && isAuthenticated, retry: false, refetchOnWindowFocus: false,
   });
   const networkQuery = useQuery({
     queryKey: ["network", projectId], queryFn: () => api.getNetwork(projectId), enabled: validProjectId, refetchOnWindowFocus: false,
   });
   const latestPlantDesignQuery = useQuery({
-    queryKey: ["design", projectId, "wwtp"], queryFn: () => api.latestDesign(projectId, "plant"), enabled: validProjectId, retry: false,
+    queryKey: ["design", projectId, "wwtp"], queryFn: () => api.latestDesign(projectId, "plant"), enabled: validProjectId && isAuthenticated, retry: false,
   });
   const latestNetworkDesignQuery = useQuery({
     queryKey: ["design", projectId, "network"], queryFn: () => api.latestDesign(projectId, "network"), enabled: validProjectId, retry: false,
@@ -148,6 +150,13 @@ export default function ProjectPage() {
 
   if (!validProjectId) {
     return <div className="page workspace-page"><div className="fatal-state"><h2>شناسه پروژه نامعتبر است</h2><Link to="/">بازگشت به پروژه‌ها</Link></div></div>;
+  }
+  if (!isAuthenticated) {
+    return <div className="page workspace-page"><div className="fatal-state">
+      <h2>برای ورود به محیط طراحی، احراز هویت کنید</h2>
+      <p>پس از ورود، اطلاعات پروژه و فلوشیت بارگذاری می‌شود.</p>
+      <Link to="/">بازگشت و ورود به سامانه</Link>
+    </div></div>;
   }
   if (projectQuery.isLoading) {
     return <div className="page workspace-page"><div className="loading-state"><span className="spinner" />در حال بارگذاری پروژه…</div></div>;
