@@ -13,7 +13,7 @@ from app.api.engineering_validation import validate_graph, validate_unit_params
 from app.calc.param_catalog import get_unit_schema
 from app.calc.registry import get_adapter
 from app.core.database import get_db
-from app.models import BoqLine, DesignRun, Flowsheet, NetworkGraph, Project, QuantityItem
+from app.models import BoqLine, DesignRun, Flowsheet, NetworkGraph, Project, ProjectMember, QuantityItem
 from app.schemas import (
     BoqLineOut,
     DesignRunOut,
@@ -49,10 +49,28 @@ NULLABLE_PROJECT_FIELDS = {
 }
 
 
-def _get_project(db: Session, project_id: int) -> Project:
+def _get_project(db: Session, project_id: int, user: dict, *, write: bool = False) -> Project:
     project = db.get(Project, project_id)
     if not project:
         raise HTTPException(status_code=404, detail="پروژه یافت نشد")
+
+    if user.get("role") == "admin" or user.get("is_dev"):
+        return project
+
+    user_id = user.get("id")
+    membership = None
+    if user_id is not None:
+        membership = db.query(ProjectMember).filter(
+            ProjectMember.project_id == project_id,
+            ProjectMember.user_id == user_id,
+        ).one_or_none()
+    owns_project = user_id is not None and project.owner_id == user_id
+    if not owns_project and membership is None:
+        # Do not reveal the existence of projects outside the caller's scope.
+        raise HTTPException(status_code=404, detail="پروژه یافت نشد")
+
+    if write and (user.get("role") == "viewer" or (membership and membership.role == "viewer")):
+        raise HTTPException(status_code=403, detail="دسترسی ویرایش این پروژه برای شما فعال نیست")
     return project
 
 
@@ -122,7 +140,14 @@ def _validation_standard(project_standard: str, unit_type: str) -> str:
 
 @router.get("", response_model=list[ProjectOut])
 def list_projects(db: Session = Depends(get_db), _user=Depends(get_current_user)) -> list[Project]:
-    return db.query(Project).order_by(Project.id.desc()).all()
+    query = db.query(Project)
+    if _user.get("role") != "admin" and not _user.get("is_dev"):
+        user_id = _user.get("id")
+        if user_id is None:
+            return []
+        member_project_ids = db.query(ProjectMember.project_id).filter(ProjectMember.user_id == user_id)
+        query = query.filter(or_(Project.owner_id == user_id, Project.id.in_(member_project_ids)))
+    return query.order_by(Project.updated_at.desc(), Project.id.desc()).all()
 
 
 @router.post("", response_model=ProjectOut)
@@ -131,7 +156,10 @@ def create_project(
     db: Session = Depends(get_db),
     _user=Depends(get_current_user),
 ) -> Project:
+    if _user.get("role") == "viewer":
+        raise HTTPException(status_code=403, detail="نقش مشاهده‌گر امکان ایجاد پروژه ندارد")
     values = body.model_dump()
+    values["owner_id"] = _user.get("id")
     if values["unit_params"]:
         values["unit_params"] = {
             unit_type: validate_unit_params(_validation_standard(body.standard_id, unit_type), unit_type, params)
@@ -161,7 +189,7 @@ def create_project(
 
 @router.get("/{project_id}", response_model=ProjectOut)
 def get_project(project_id: int, db: Session = Depends(get_db), _user=Depends(get_current_user)) -> Project:
-    return _get_project(db, project_id)
+    return _get_project(db, project_id, _user)
 
 
 @router.patch("/{project_id}", response_model=ProjectOut)
@@ -171,7 +199,7 @@ def update_project(
     db: Session = Depends(get_db),
     _user=Depends(get_current_user),
 ) -> Project:
-    project = _get_project(db, project_id)
+    project = _get_project(db, project_id, _user, write=True)
     patch = body.model_dump(exclude_unset=True)
     invalid_nulls = sorted(key for key, value in patch.items() if value is None and key not in NULLABLE_PROJECT_FIELDS)
     if invalid_nulls:
@@ -198,7 +226,7 @@ def update_project(
 
 @router.get("/{project_id}/flowsheet", response_model=FlowsheetOut)
 def get_flowsheet(project_id: int, db: Session = Depends(get_db), _user=Depends(get_current_user)) -> FlowsheetOut:
-    project = _get_project(db, project_id)
+    project = _get_project(db, project_id, _user)
     fs = project.flowsheet
     if not fs:
         raise HTTPException(status_code=404, detail="فلو شیت وجود ندارد")
@@ -218,7 +246,7 @@ def save_flowsheet(
     db: Session = Depends(get_db),
     _user=Depends(get_current_user),
 ) -> FlowsheetOut:
-    project = _get_project(db, project_id)
+    project = _get_project(db, project_id, _user, write=True)
     fs = project.flowsheet
     if not fs:
         fs = Flowsheet(project_id=project.id)
@@ -253,7 +281,7 @@ def _ensure_network(db: Session, project: Project) -> NetworkGraph:
 
 @router.get("/{project_id}/network", response_model=NetworkOut)
 def get_network(project_id: int, db: Session = Depends(get_db), _user=Depends(get_current_user)) -> NetworkOut:
-    project = _get_project(db, project_id)
+    project = _get_project(db, project_id, _user)
     net = _ensure_network(db, project)
     db.commit()
     return NetworkOut(
@@ -272,7 +300,7 @@ def save_network(
     db: Session = Depends(get_db),
     _user=Depends(get_current_user),
 ) -> NetworkOut:
-    project = _get_project(db, project_id)
+    project = _get_project(db, project_id, _user, write=True)
     net = _ensure_network(db, project)
     net.nodes = body.nodes
     net.edges = body.edges
@@ -307,7 +335,7 @@ def _apply_results_to_graph(nodes: list, unit_results: dict) -> list:
 def run_network_design(
     project_id: int, db: Session = Depends(get_db), _user=Depends(get_current_user)
 ) -> DesignRun:
-    project = _get_project(db, project_id)
+    project = _get_project(db, project_id, _user, write=True)
     net = _ensure_network(db, project)
     warnings = validate_graph(list(net.nodes or []), list(net.edges or []), "network_gravity")
     inputs = _project_snapshot(project)
@@ -340,7 +368,7 @@ def run_network_design(
 
 @router.post("/{project_id}/design-runs", response_model=DesignRunOut)
 def run_design(project_id: int, db: Session = Depends(get_db), _user=Depends(get_current_user)) -> DesignRun:
-    project = _get_project(db, project_id)
+    project = _get_project(db, project_id, _user, write=True)
     if not project.flowsheet:
         raise HTTPException(status_code=422, detail="فلوشیت پروژه موجود نیست")
     warnings = validate_graph(
@@ -393,7 +421,7 @@ def update_unit_params(
     db: Session = Depends(get_db),
     _user=Depends(get_current_user),
 ) -> Project:
-    project = _get_project(db, project_id)
+    project = _get_project(db, project_id, _user, write=True)
     if body.unit_type is not None and body.unit_type != unit_type:
         raise HTTPException(status_code=422, detail="نوع واحد در مسیر و بدنه باید یکسان باشد")
     validation_standard = _validation_standard(project.standard_id, unit_type)
@@ -430,7 +458,7 @@ def latest_design(
     db: Session = Depends(get_db),
     _user=Depends(get_current_user),
 ) -> DesignRun:
-    _get_project(db, project_id)
+    _get_project(db, project_id, _user)
     run = _latest_run(db, project_id, kind)
     if not run:
         raise HTTPException(status_code=404, detail="اجرای طراحی موجود نیست")
@@ -445,7 +473,7 @@ def build_qto(
     db: Session = Depends(get_db),
     _user=Depends(get_current_user),
 ) -> list[QuantityItem]:
-    project = _get_project(db, project_id)
+    project = _get_project(db, project_id, _user, write=True)
     try:
         run = _resolve_run(db, project_id, design_run_id=design_run_id, kind=kind)
     except HTTPException as exc:
@@ -470,7 +498,7 @@ def build_estimate(
     db: Session = Depends(get_db),
     _user=Depends(get_current_user),
 ) -> list[BoqLine]:
-    project = _get_project(db, project_id)
+    project = _get_project(db, project_id, _user, write=True)
     if design_run_id is None and kind is None:
         latest_item = (
             db.query(QuantityItem)
@@ -506,7 +534,7 @@ def report_pdf(
     db: Session = Depends(get_db),
     _user=Depends(get_current_user),
 ) -> Response:
-    project = _get_project(db, project_id)
+    project = _get_project(db, project_id, _user)
     run = _resolve_run(db, project_id, design_run_id=design_run_id, kind=kind)
     boq = db.query(BoqLine).filter(BoqLine.design_run_id == run.id).all()
     pdf = build_pdf(project, run, boq)
@@ -525,7 +553,7 @@ def report_excel(
     db: Session = Depends(get_db),
     _user=Depends(get_current_user),
 ) -> Response:
-    project = _get_project(db, project_id)
+    project = _get_project(db, project_id, _user)
     run = _resolve_run(db, project_id, design_run_id=design_run_id, kind=kind)
     boq = db.query(BoqLine).filter(BoqLine.design_run_id == run.id).all()
     xlsx = build_excel(
