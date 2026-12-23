@@ -39,13 +39,13 @@ jobs:
         working-directory: apps/web
         env:
           VITE_API_BASE: https://wwtp-designer-api.onrender.com
-        run: npm run build
+        run: npm run build:pages
       - name: Disable Jekyll processing
-        run: touch apps/web/dist/.nojekyll
+        run: touch apps/web/dist-pages/.nojekyll
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v4
         with:
-          path: apps/web/dist
+          path: apps/web/dist-pages
   deploy:
     environment:
       name: github-pages
