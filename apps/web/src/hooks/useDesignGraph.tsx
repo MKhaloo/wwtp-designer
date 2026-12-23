@@ -318,8 +318,9 @@ export function useDesignGraph(opts: DesignGraphOptions): DesignGraphPanels {
       <button type="button" className="primary" onClick={handleSaveGraph} disabled={saving}>
         {saving ? "در حال ذخیره…" : dirty ? `${saveLabel} •` : saveLabel}
       </button>
-      {dirty && <p className="unsaved-note">تغییرات ذخیره‌نشده دارید.</p>}
-      {message && <p className="muted tiny">{message}</p>}
+      {dirty && <p className="unsaved-note">تغییرات در صف ذخیره خودکار هستند.</p>}
+      {!dirty && !saving && <p className="auto-save-note">ذخیره خودکار فعال است</p>}
+      {message && <p className="muted tiny" role="status">{message}</p>}
     </div>
   );
 
@@ -343,8 +344,8 @@ export function useDesignGraph(opts: DesignGraphOptions): DesignGraphPanels {
         proOptions={{ hideAttribution: true }}
       >
         <Background gap={22} size={1} color="#cfe3e4" />
-        <MiniMap pannable zoomable />
-        <Controls />
+        <MiniMap pannable zoomable position="bottom-left" style={{ width: 148, height: 92 }} />
+        <Controls position="bottom-right" />
       </ReactFlow>
     </div>
   );
