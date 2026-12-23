@@ -3234,3 +3234,64 @@ body {
     flex: 0 0 auto;
   }
 }
+
+
+/* Administration: fast account lookup without adding visual clutter */
+.admin-users-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  margin: 0 0 .65rem;
+}
+
+.admin-user-search {
+  width: min(420px, 100%);
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  padding: .15rem .65rem;
+  border: 1px solid #e0ebe8;
+  border-radius: 9px;
+  color: #83999a;
+  background: #fbfdfc;
+}
+
+.admin-user-search > span { font-size: 1.1rem; }
+
+.admin-user-search input {
+  width: 100%;
+  min-width: 0;
+  padding: .4rem 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #294f55;
+  font-size: .68rem;
+}
+
+.admin-user-search input:focus { box-shadow: none; }
+.admin-user-search input::placeholder { color: #9aabad; }
+
+.admin-users-result-count {
+  color: #8a9fa0;
+  font-size: .65rem;
+  white-space: nowrap;
+}
+
+.admin-filter-empty {
+  padding: 1.4rem !important;
+  color: #8a9fa0;
+  text-align: center;
+}
+
+@media (max-width: 760px) {
+  .admin-users-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .admin-user-search { width: 100%; }
+  .admin-users-result-count { align-self: flex-end; }
+}
