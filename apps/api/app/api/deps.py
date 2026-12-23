@@ -38,6 +38,8 @@ def get_current_user(
 
     user = db.query(User).filter(User.username == username).one_or_none()
     if user is not None:
+        if int((payload or {}).get("ver", 0)) != user.token_version:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="نشست شما باطل شده است؛ دوباره وارد شوید")
         if not user.is_active:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="این حساب کاربری غیرفعال است")
         return {
