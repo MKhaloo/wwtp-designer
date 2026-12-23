@@ -3,11 +3,15 @@ import { FormEvent, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 
-export default function ProjectListPage() {
+type Props = { isAuthenticated: boolean };
+
+export default function ProjectListPage({ isAuthenticated }: Props) {
   const qc = useQueryClient();
   const { data: projects = [], isLoading } = useQuery({
     queryKey: ["projects"],
     queryFn: api.listProjects,
+    enabled: isAuthenticated,
+    retry: false,
   });
   const { data: standards = [] } = useQuery({
     queryKey: ["standards"],
@@ -47,7 +51,9 @@ export default function ProjectListPage() {
         <section className="panel">
           <h2>پروژه‌های شما</h2>
           <p className="muted">یک پروژه را باز کنید یا مورد جدید بسازید.</p>
-          {isLoading ? (
+          {!isAuthenticated ? (
+            <p className="muted">برای مشاهده و مدیریت پروژه‌ها، ابتدا وارد حساب کاربری شوید.</p>
+          ) : isLoading ? (
             <p className="muted">در حال بارگذاری…</p>
           ) : projects.length === 0 ? (
             <p className="muted">هنوز پروژه‌ای نیست. از پنل کناری شروع کنید.</p>
@@ -104,7 +110,7 @@ export default function ProjectListPage() {
                 <span>راستی‌آزمایی: {standards.find((s) => s.id === standardId)?.reference?.verification_status}</span>
               </div>
             )}
-            <button type="submit" className="primary" disabled={create.isPending}>
+            <button type="submit" className="primary" disabled={!isAuthenticated || create.isPending}>
               ایجاد و ادامه
             </button>
           </form>
