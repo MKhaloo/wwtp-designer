@@ -1,4 +1,4 @@
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
@@ -11,6 +11,7 @@ security = HTTPBearer(auto_error=False)
 
 
 def get_current_user(
+    request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(security),
     db: Session = Depends(get_db),
 ) -> dict:
@@ -42,6 +43,8 @@ def get_current_user(
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="نشست شما باطل شده است؛ دوباره وارد شوید")
         if not user.is_active:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="این حساب کاربری غیرفعال است")
+        if user.must_change_password and request.url.path not in (settings.api_prefix + "/auth/me", settings.api_prefix + "/auth/change-password"):
+            raise HTTPException(status_code=403, detail="ابتدا رمز عبور اولیه خود را تغییر دهید")
         return {
             "id": user.id,
             "username": user.username,

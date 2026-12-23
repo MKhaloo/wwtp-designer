@@ -27,6 +27,7 @@ from app.schemas import (
     QuantityItemOut,
     UnitParamsUpdate,
 )
+from app.services.audit import audit
 from app.services.design_input import project_to_design_input
 from app.services.estimate import map_qto_to_boq
 from app.services.flowsheet_templates import ASP_MUNICIPAL_TEMPLATE
@@ -50,7 +51,10 @@ NULLABLE_PROJECT_FIELDS = {
 
 
 def _get_project(db: Session, project_id: int, user: dict, *, write: bool = False) -> Project:
-    project = db.get(Project, project_id)
+    query = db.query(Project).filter(Project.id == project_id)
+    if write:
+        query = query.with_for_update()
+    project = query.one_or_none()
     if not project:
         raise HTTPException(status_code=404, detail="پروژه یافت نشد")
 
@@ -110,6 +114,9 @@ def _input_hash(run_kind: str, standard_id: str, inputs: dict, graph: dict) -> s
 
 def _latest_run(db: Session, project_id: int, kind: str | None = None) -> DesignRun | None:
     query = db.query(DesignRun).filter(DesignRun.project_id == project_id)
+    project = db.get(Project, project_id)
+    if project and project.run_floor_id is not None:
+        query = query.filter(DesignRun.id > project.run_floor_id)
     if kind == "network":
         query = query.filter(or_(DesignRun.run_kind == "network", DesignRun.standard_id == "network_gravity"))
     elif kind == "plant":
@@ -182,6 +189,7 @@ def create_project(
         viewport=NETWORK_TRUNK_TEMPLATE["viewport"],
     )
     db.add(net)
+    audit(db, _user, "project.created", project.id)
     db.commit()
     db.refresh(project)
     return project
@@ -241,6 +249,7 @@ def update_project(
         validated["unit_params"] = validated_params
     for key in patch:
         setattr(project, key, validated[key])
+    audit(db, _user, "project.basis_updated", project.id, fields=sorted(patch))
     db.commit()
     db.refresh(project)
     return project
@@ -276,6 +285,7 @@ def save_flowsheet(
     fs.nodes = body.nodes
     fs.edges = body.edges
     fs.viewport = body.viewport
+    audit(db, _user, "project.flowsheet_saved", project.id)
     db.commit()
     db.refresh(fs)
     return FlowsheetOut(
@@ -327,6 +337,7 @@ def save_network(
     net.nodes = body.nodes
     net.edges = body.edges
     net.viewport = body.viewport
+    audit(db, _user, "project.network_saved", project.id)
     db.commit()
     db.refresh(net)
     return NetworkOut(
@@ -383,6 +394,8 @@ def run_network_design(
     db.add(run)
     if result.unit_results:
         net.nodes = _apply_results_to_graph(list(net.nodes or []), result.unit_results)
+    db.flush()
+    audit(db, _user, "design.network_run", project.id, run_id=run.id, status=run.status)
     db.commit()
     db.refresh(run)
     return run
@@ -430,6 +443,8 @@ def run_design(project_id: int, db: Session = Depends(get_db), _user=Depends(get
             list(project.flowsheet.nodes or []), result.unit_results
         )
 
+    db.flush()
+    audit(db, _user, "design.plant_run", project.id, run_id=run.id, status=run.status)
     db.commit()
     db.refresh(run)
     return run
@@ -468,6 +483,7 @@ def update_unit_params(
                 node["data"] = data
         graph.nodes = nodes
 
+    audit(db, _user, "project.unit_params_updated", project.id, unit_type=unit_type)
     db.commit()
     db.refresh(project)
     return project
@@ -506,6 +522,7 @@ def build_qto(
         item = QuantityItem(project_id=project.id, design_run_id=run.id, **raw)
         db.add(item)
         items.append(item)
+    audit(db, _user, "design.qto_generated", project.id, run_id=run.id)
     db.commit()
     for item in items:
         db.refresh(item)
@@ -542,6 +559,7 @@ def build_estimate(
         line = BoqLine(project_id=project.id, design_run_id=run.id, **raw)
         db.add(line)
         lines.append(line)
+    audit(db, _user, "design.estimate_generated", project.id, run_id=run.id)
     db.commit()
     for line in lines:
         db.refresh(line)

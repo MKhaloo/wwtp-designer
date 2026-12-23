@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import require_admin
 from app.core.database import get_db
 from app.core.security import hash_password
+from app.services.audit import audit
 from app.models import Project, ProjectMember, User
 from app.schemas import (
     PasswordResetIn,
@@ -48,7 +49,7 @@ def list_users(db: Session = Depends(get_db)) -> list[dict]:
 
 
 @router.post("/users", response_model=UserOut, status_code=status.HTTP_201_CREATED)
-def create_user(body: UserCreate, db: Session = Depends(get_db)) -> dict:
+def create_user(body: UserCreate, db: Session = Depends(get_db), actor=Depends(require_admin)) -> dict:
     username = body.username.strip().lower()
     if db.query(User.id).filter(func.lower(User.username) == username).first():
         raise HTTPException(status_code=409, detail="این نام کاربری قبلاً ثبت شده است")
@@ -66,6 +67,8 @@ def create_user(body: UserCreate, db: Session = Depends(get_db)) -> dict:
     )
     db.add(user)
     try:
+        db.flush()
+        audit(db, actor, "user.created", target_user_id=user.id, role=user.role)
         db.commit()
         db.refresh(user)
     except IntegrityError as exc:
@@ -116,6 +119,7 @@ def update_user(
     for key, value in patch.items():
         setattr(user, key, value)
     user.updated_at = datetime.now(timezone.utc)
+    audit(db, actor, "user.updated", target_user_id=user.id, fields=sorted(patch))
     db.commit()
     db.refresh(user)
     owned = db.query(func.count(Project.id)).filter(Project.owner_id == user.id).scalar() or 0
@@ -128,6 +132,7 @@ def reset_password(
     user_id: int,
     body: PasswordResetIn,
     db: Session = Depends(get_db),
+    actor=Depends(require_admin),
 ) -> dict:
     user = db.get(User, user_id)
     if user is None:
@@ -136,6 +141,7 @@ def reset_password(
     user.must_change_password = True
     user.token_version += 1
     user.updated_at = datetime.now(timezone.utc)
+    audit(db, actor, "user.password_reset", target_user_id=user.id)
     db.commit()
     return {"status": "ok", "must_change_password": True}
 
@@ -181,6 +187,7 @@ def set_project_member(
     user_id: int,
     body: ProjectMemberUpdate,
     db: Session = Depends(get_db),
+    actor=Depends(require_admin),
 ) -> dict:
     project = db.get(Project, project_id)
     user = db.get(User, user_id)
@@ -199,6 +206,7 @@ def set_project_member(
         db.add(member)
     else:
         member.role = body.role
+    audit(db, actor, "project.member_granted", project_id, target_user_id=user_id, role=body.role)
     db.commit()
     return {
         "project_id": project_id,
@@ -214,6 +222,7 @@ def remove_project_member(
     project_id: int,
     user_id: int,
     db: Session = Depends(get_db),
+    actor=Depends(require_admin),
 ) -> None:
     member = db.query(ProjectMember).filter(
         ProjectMember.project_id == project_id,
@@ -222,4 +231,5 @@ def remove_project_member(
     if member is None:
         raise HTTPException(status_code=404, detail="دسترسی پروژه یافت نشد")
     db.delete(member)
+    audit(db, actor, "project.member_removed", project_id, target_user_id=user_id)
     db.commit()

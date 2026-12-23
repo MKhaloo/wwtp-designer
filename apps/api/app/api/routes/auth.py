@@ -8,6 +8,7 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import STUB_USERS, create_access_token, hash_password, verify_password
 from app.models import User
+from app.services.audit import audit
 from app.schemas import ChangePasswordIn, LoginIn, TokenOut
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -36,6 +37,7 @@ def login(body: LoginIn, db: Session = Depends(get_db)) -> TokenOut:
                 detail="نام کاربری یا رمز نادرست است",
             )
         user.last_login_at = datetime.now(timezone.utc)
+        audit(db, {"id": user.id, "username": user.username}, "auth.login")
         db.commit()
         db.refresh(user)
         identity = _public_user(user)
@@ -102,6 +104,7 @@ def change_password(
     record.must_change_password = False
     record.token_version += 1
     record.updated_at = datetime.now(timezone.utc)
+    audit(db, user, "auth.password_changed")
     db.commit()
     new_token = create_access_token(record.username, record.role, record.token_version)
     return {"status": "ok", "must_change_password": False, "access_token": new_token, "token_type": "bearer"}

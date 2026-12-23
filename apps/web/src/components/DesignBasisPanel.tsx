@@ -112,6 +112,9 @@ export default function DesignBasisPanel({
     try {
       const payload = { ...draft, name: String(draft.name).trim() };
       delete payload.id;
+      delete payload.owner_id;
+      delete payload.created_at;
+      delete payload.updated_at;
       await onSave(payload);
       onClose();
     } catch (error) {
