@@ -38,7 +38,7 @@ export default function App() {
     </div>
   ) : (
     <button type="button" className="session-control local" onClick={() => { setAuthNotice(""); setLoginOpen(true); }}>
-      <span><b>حالت توسعه محلی</b><small>ورود با توکن</small></span>
+      <span><b>ورود به حساب کاربری</b><small>محیط مهندسی آنلاین</small></span>
     </button>
   );
 
