@@ -59,10 +59,10 @@ def verify_password(plain: str, hashed: str) -> bool:
     return hmac.compare_digest(_hash(plain), hashed)
 
 
-def create_access_token(subject: str, role: str) -> str:
+def create_access_token(subject: str, role: str, token_version: int = 0) -> str:
     expire = datetime.now(timezone.utc) + timedelta(minutes=settings.access_token_expire_minutes)
     return jwt.encode(
-        {"sub": subject, "role": role, "exp": expire},
+        {"sub": subject, "role": role, "ver": token_version, "exp": expire},
         settings.secret_key,
         algorithm=ALGORITHM,
     )
