@@ -5,7 +5,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import inspect, text
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.api.routes import auth, projects, standards
+from app.api.routes import admin, auth, projects, standards
+from app.core.bootstrap import ensure_bootstrap_admin
 from app.core.config import settings
 from app.core.database import Base, engine
 from app.core.schema_migrations import ensure_schema
@@ -18,6 +19,7 @@ async def lifespan(_app: FastAPI):
     # Never destroy user data during application startup. Destructive resets
     # belong only in an isolated test fixture.
     ensure_schema()
+    ensure_bootstrap_admin()
     yield
 
 
@@ -78,5 +80,6 @@ def network_unit_catalog() -> list[dict]:
 
 
 app.include_router(auth.router, prefix=settings.api_prefix)
+app.include_router(admin.router, prefix=settings.api_prefix)
 app.include_router(standards.router, prefix=settings.api_prefix)
 app.include_router(projects.router, prefix=settings.api_prefix)
