@@ -36,7 +36,7 @@ jobs:
           test -d /tmp/wwtp-source/wwtp-designer
           cp -a /tmp/wwtp-source/wwtp-designer/. .
           rm -rf /tmp/wwtp-source /tmp/wwtp-designer.tar.xz bootstrap
-          rm -f .github/workflows/bootstrap-source.yml
+          rm -f .github/workflows/bootstrap-source.yml .github/workflows/ci.yml
 
       - name: Commit complete source tree
         shell: bash
