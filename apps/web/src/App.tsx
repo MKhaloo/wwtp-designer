@@ -128,8 +128,8 @@ export default function App() {
         />
       )}
       {passwordChangeOpen && session && (
-        <PasswordChangePanel onComplete={() => {
-          const updated = { ...session, must_change_password: false };
+        <PasswordChangePanel onComplete={(accessToken) => {
+          const updated = { ...session, access_token: accessToken, must_change_password: false };
           setSession(updated);
           setAuthSession(updated);
           setPasswordChangeOpen(false);
