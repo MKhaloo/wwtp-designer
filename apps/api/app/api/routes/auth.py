@@ -60,7 +60,7 @@ def login(body: LoginIn, db: Session = Depends(get_db)) -> TokenOut:
             detail="نام کاربری یا رمز نادرست است",
         )
 
-    token = create_access_token(identity["username"], identity["role"])
+    token = create_access_token(identity["username"], identity["role"], user.token_version if user is not None else 0)
     return TokenOut(
         access_token=token,
         user_id=identity["user_id"],
@@ -100,6 +100,8 @@ def change_password(
 
     record.hashed_password = hash_password(body.new_password)
     record.must_change_password = False
+    record.token_version += 1
     record.updated_at = datetime.now(timezone.utc)
     db.commit()
-    return {"status": "ok", "must_change_password": False}
+    new_token = create_access_token(record.username, record.role, record.token_version)
+    return {"status": "ok", "must_change_password": False, "access_token": new_token, "token_type": "bearer"}
