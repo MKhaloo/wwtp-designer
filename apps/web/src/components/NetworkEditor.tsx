@@ -20,6 +20,7 @@ type Props = {
   }[];
   onSaved?: () => void;
   onParamsSaved?: () => void;
+  readOnly?: boolean;
 };
 
 export function useNetworkGraph(props: Props) {
@@ -43,6 +44,7 @@ export function useNetworkGraph(props: Props) {
     onSaved: props.onSaved,
     onParamsSaved: props.onParamsSaved,
     saveLabel: "ذخیره شبکه",
+    readOnly: props.readOnly,
   });
 }
 
