@@ -196,7 +196,7 @@ function calculate(b: Basis): Calculation {
   addUnit("aeration", "حوض هوادهی", "تصفیه بیولوژیکی · لجن فعال", [
     { label: "حجم مفید", value: round(aerationVolume), unit: "m³" },
     { label: "زمان ماند هیدرولیکی", value: round(aerationHrt), unit: "h" },
-    { label: "F/M کنترل", value: round(fmCheck, 3), unit: "kg/kg·d" },
+    { label: "F/M کنترل", value: round(fmCheck), unit: "kg/kg·d" },
     { label: "نیاز اکسیژن", value: round(oxygen), unit: "kg O₂/d" },
     { label: "توان تقریبی دمنده", value: round(blowerPower), unit: "kW" },
     { label: "سطح تقریبی حوض", value: round(aerationCivil.area), unit: "m²" },
