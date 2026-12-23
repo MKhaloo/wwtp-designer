@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import inspect, text
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.api.routes import admin, auth, projects, standards
+from app.api.routes import admin, auth, projects, revisions, standards
 from app.core.bootstrap import ensure_bootstrap_admin
 from app.core.config import settings
 from app.core.database import Base, engine
@@ -83,3 +83,5 @@ app.include_router(auth.router, prefix=settings.api_prefix)
 app.include_router(admin.router, prefix=settings.api_prefix)
 app.include_router(standards.router, prefix=settings.api_prefix)
 app.include_router(projects.router, prefix=settings.api_prefix)
+
+app.include_router(revisions.router, prefix=settings.api_prefix)
