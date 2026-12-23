@@ -9,7 +9,7 @@ type Props = {
 };
 
 export default function LoginPanel({ notice, onClose, onLoggedIn }: Props) {
-  const [username, setUsername] = useState("engineer");
+  const [username, setUsername] = useState("admin");
   const [password, setPassword] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -32,11 +32,11 @@ export default function LoginPanel({ notice, onClose, onLoggedIn }: Props) {
   return (
     <div className="basis-backdrop auth-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
       <section className="login-panel" role="dialog" aria-modal="true" aria-labelledby="login-title">
-        <div className="login-mark" aria-hidden="true">NWW</div>
+        <div className="login-mark" aria-hidden="true">WWTP</div>
         <div>
           <span className="eyebrow">Engineering workspace</span>
           <h2 id="login-title">ورود به محیط مهندسی</h2>
-          <p className="muted">توکن نشست به همه درخواست‌های API افزوده می‌شود و فقط در همین مرورگر نگه‌داری خواهد شد.</p>
+          <p className="muted">برای دسترسی به پروژه‌ها و ذخیره طراحی‌ها، با حساب کاربری خود وارد شوید. نشست فقط در همین مرورگر نگه‌داری می‌شود.</p>
         </div>
         {notice && <div className="operation-message error" role="alert">{notice}</div>}
         <form className="login-form" onSubmit={submit}>
@@ -56,7 +56,7 @@ export default function LoginPanel({ notice, onClose, onLoggedIn }: Props) {
             </button>
           </div>
         </form>
-        <small className="local-mode-note">حساب‌های نمونه فقط در توسعه محلی فعال‌اند؛ در محیط production ورود تا اتصال سامانه احراز هویت سازمانی غیرفعال است.</small>
+        <small className="local-mode-note">حساب‌های نمونه فقط در توسعه محلی فعال‌اند. حساب مدیر محیط آنلاین از تنظیمات امن سرور مدیریت می‌شود.</small>
       </section>
     </div>
   );
