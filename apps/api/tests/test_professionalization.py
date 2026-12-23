@@ -5,6 +5,7 @@ from pydantic import ValidationError
 
 from app.api.engineering_validation import validate_graph
 from app.api.routes import projects as project_routes
+from app.core.bootstrap import ensure_bootstrap_admin
 from app.core.config import Settings, settings
 from app.main import app
 
@@ -193,6 +194,7 @@ def test_stub_login_is_disabled_in_production(client, monkeypatch):
     monkeypatch.setattr(settings, "app_env", "production")
     monkeypatch.setattr(settings, "admin_username", "site-admin")
     monkeypatch.setattr(settings, "admin_password", type(settings.admin_password)("a-secure-admin-password"))
+    ensure_bootstrap_admin()
     response = client.post("/api/auth/login", json={"username": "engineer", "password": "engineer"})
     assert response.status_code == 401
     valid = client.post("/api/auth/login", json={"username": "site-admin", "password": "a-secure-admin-password"})
