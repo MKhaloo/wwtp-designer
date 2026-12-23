@@ -83,6 +83,6 @@ def run_network_graph(
             "مدل دینامیکی، جریان تحت فشار و افت‌های موضعی در این نسخه حل نمی‌شوند."
         ),
         unit_results=unit_results,
-        traces=[],
+        traces=traces,
         mass_balance=mass_balance,
     )
