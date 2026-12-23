@@ -228,7 +228,23 @@ export type UnitSchema = {
   guide: UnitGuide;
 };
 
+export type Revision = {
+  id: number; project_id: number; title: string; actor: string; created_at: string;
+  content_hash: string; status: "draft" | "in_review" | "approved" | "changes_requested";
+  source_revision_id: number | null; submitted_at: string | null; reviewed_at: string | null;
+  reviewer: string | null; review_note: string; is_current: boolean;
+  snapshot?: {schema_version: number; basis: Record<string, unknown>; flowsheet: unknown; network: unknown};
+};
+export type AuditEvent = {id: number; project_id: number | null; actor: string; action: string; details: Record<string, unknown>; created_at: string};
+
 export const api = {
+  revisions: (id: number, before?: number) => request<Revision[]>(`/api/projects/${id}/revisions?limit=50${before ? "&before=" + before : ""}`),
+  revision: (id: number, rev: number) => request<Revision>(`/api/projects/${id}/revisions/${rev}`),
+  createRevision: (id: number, title: string) => request<Revision>(`/api/projects/${id}/revisions`, {method: "POST", body: JSON.stringify({title})}),
+  restoreRevision: (id: number, rev: number) => request<Revision>(`/api/projects/${id}/revisions/${rev}/restore`, {method: "POST"}),
+  submitRevision: (id: number, rev: number) => request<Revision>(`/api/projects/${id}/revisions/${rev}/submit`, {method: "POST"}),
+  reviewRevision: (id: number, rev: number, decision: "approved" | "changes_requested", note: string) => request<Revision>(`/api/projects/${id}/revisions/${rev}/decision`, {method: "POST", body: JSON.stringify({decision,note})}),
+  auditEvents: (id?: number, before?: number) => request<AuditEvent[]>(`${id == null ? "/api/admin/audit" : "/api/projects/" + id + "/audit"}?limit=100${before ? "&before=" + before : ""}`),
   health: () => request<{ status: string }>("/health"),
   login: (username: string, password: string) =>
     request<AuthSession>("/api/auth/login", {
