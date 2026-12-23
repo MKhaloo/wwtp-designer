@@ -268,6 +268,7 @@ export const api = {
   createProject: (body: Partial<Project> & { name: string }) =>
     request<Project>("/api/projects", { method: "POST", body: JSON.stringify(body) }),
   getProject: (id: number) => request<Project>(`/api/projects/${id}`),
+  projectPermissions: (id: number) => request<{ project_id: number; role: "admin" | "owner" | "editor" | "viewer"; can_edit: boolean }>(`/api/projects/${id}/permissions`),
   updateProject: (id: number, body: Partial<Project>) =>
     request<Project>(`/api/projects/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
   updateUnitParams: (id: number, unitType: string, params: Record<string, unknown>) =>
