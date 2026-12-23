@@ -108,7 +108,7 @@ export default function App() {
       )}
       <main className={isWorkspace ? "main workspace-main" : "main"}>
         <Routes>
-          <Route path="/" element={<ProjectListPage isAuthenticated={Boolean(session)} isAdmin={session?.role === "admin"} />} />
+          <Route path="/" element={<ProjectListPage isAuthenticated={Boolean(session)} isAdmin={session?.role === "admin"} canCreate={session?.role !== "viewer"} />} />
           <Route path="/projects/:id" element={<ProjectPage isAuthenticated={Boolean(session)} />} />
           <Route path="/admin/users" element={session?.role === "admin" ? <AdminUsersPage currentUsername={session.username} currentUserId={session.user_id ?? null} /> : <Navigate to="/" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
