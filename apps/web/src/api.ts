@@ -63,6 +63,9 @@ export type Standard = {
 
 export type Project = {
   id: number;
+  owner_id?: number | null;
+  created_at?: string;
+  updated_at?: string;
   name: string;
   description: string;
   capacity_m3_d: number;
