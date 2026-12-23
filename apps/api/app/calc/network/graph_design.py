@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections import defaultdict
 from typing import Any
 
-from app.calc.base import DesignInput, DesignResult
+from app.calc.base import DesignInput, DesignResult, FormulaTrace
 from app.calc.network.hydraulics import build_hydraulic_profile
 from app.calc.network.modules import DESIGNERS
 from app.calc.param_catalog.catalog import merge_params
@@ -16,7 +16,7 @@ def run_network_graph(
     edges: list[dict[str, Any]],
 ) -> DesignResult:
     node_results: dict[str, dict[str, Any]] = {}
-    traces: list[dict[str, Any]] = []
+    traces: list[FormulaTrace] = []
     instances_by_type: dict[str, list[dict[str, Any]]] = defaultdict(list)
 
     for node in nodes:
@@ -42,10 +42,9 @@ def run_network_graph(
         instances_by_type[unit_type].append(payload)
 
         for trace_item in result.traces:
-            trace_payload = trace_item.to_dict()
-            trace_payload["node_id"] = node_id
-            trace_payload["node_label"] = payload["node_label"]
-            traces.append(trace_payload)
+            trace_item.node_id = node_id
+            trace_item.node_label = payload["node_label"]
+            traces.append(trace_item)
 
     unit_results: dict[str, dict[str, Any]] = {}
     for unit_type, instances in instances_by_type.items():
