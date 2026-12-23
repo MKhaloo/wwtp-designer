@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, type BoqLine, type DesignKind, type Project, type QtoItem } from "../api";
+import GovernancePanel from "../components/GovernancePanel";
 import DesignBasisPanel from "../components/DesignBasisPanel";
 import { usePlantGraph } from "../components/FlowEditor";
 import { useNetworkGraph } from "../components/NetworkEditor";
@@ -45,6 +46,7 @@ export default function ProjectPage({ isAuthenticated }: Props) {
   const qc = useQueryClient();
   const [mode, setMode] = useState<Mode>("wwtp");
   const [basisOpen, setBasisOpen] = useState(false);
+  const [governanceOpen, setGovernanceOpen] = useState(false);
   const [qtoByMode, setQtoByMode] = useState<Record<Mode, QtoItem[]>>({ wwtp: [], network: [] });
   const [estimateByMode, setEstimateByMode] = useState<Record<Mode, BoqLine[]>>({ wwtp: [], network: [] });
 
@@ -207,6 +209,7 @@ export default function ProjectPage({ isAuthenticated }: Props) {
         <button type="button" role="tab" aria-selected={mode === "wwtp"} className={mode === "wwtp" ? "active" : ""} onClick={() => setMode("wwtp")}>تصفیه‌خانه</button>
         <button type="button" role="tab" aria-selected={mode === "network"} className={mode === "network" ? "active" : ""} onClick={() => setMode("network")}>شبکه جمع‌آوری</button>
       </div>
+      <button type="button" className="basis-trigger" onClick={() => setGovernanceOpen(true)}>نسخه‌ها و بازبینی</button>
       <button type="button" className="basis-trigger" disabled={isReadOnly} onClick={() => setBasisOpen(true)}>مبنای طراحی</button>
       {mode === "wwtp" && (
         <label className="inline-label compact">مرجع محاسبات
@@ -255,6 +258,7 @@ export default function ProjectPage({ isAuthenticated }: Props) {
       ) : graphReady ? (
         <WorkspaceLayout storageKey={`nww-eng-${projectId}`} toolbar={toolbar} palette={active.palette} canvas={active.canvas} inspector={active.inspector} canvasTitle={mode === "network" ? "شبکه جمع‌آوری" : "فلو شیت تصفیه"} />
       ) : <p className="muted">گراف طراحی در دسترس نیست.</p>}
+      {governanceOpen && <GovernancePanel projectId={projectId} canEdit={!isReadOnly} isAdmin={permissionsQuery.data?.role === "admin"} dirty={plantPanels.dirty || networkPanels.dirty || runPlantDesign.isPending || runNetworkDesign.isPending || updateBasis.isPending || updateStandard.isPending} onClose={() => setGovernanceOpen(false)} onRestore={() => window.location.reload()} />}
       {basisOpen && (
         <DesignBasisPanel
           project={project}
