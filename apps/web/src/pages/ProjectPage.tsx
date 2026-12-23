@@ -263,7 +263,7 @@ export default function ProjectPage({ isAuthenticated }: Props) {
               onClick={() => setAnalysisOpen(true)}
               title={analysisDisabled ? "پس از ذخیره تغییرات، اجرای طراحی را دوباره انجام دهید." : "مشاهده تحلیل مهندسی آخرین اجرای طراحی"}
             >
-              {mode === "network" ? "پروفیل هیدرولیکی" : "موازنه بار جرمی"}
+              {mode === "network" ? "پروفیل هیدرولیکی" : "بار جرمی آلاینده‌ها"}
             </button>
           </div>
         </div>

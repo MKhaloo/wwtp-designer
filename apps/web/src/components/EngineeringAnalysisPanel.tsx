@@ -34,6 +34,16 @@ function percent(value: unknown): string {
   return Number.isFinite(parsed) ? number(parsed, 1) + "٪" : "—";
 }
 
+function hydraulicStatusLabel(value: unknown): string {
+  switch (String(value || "")) {
+    case "ok": return "جریان آزاد";
+    case "warning": return "نیازمند بررسی";
+    case "surcharge": return "احتمال جریان تحت فشار";
+    case "no_flow": return "بدون جریان";
+    default: return "نامعتبر";
+  }
+}
+
 function Metric({ label, value, unit, tone = "" }: { label: string; value: string; unit?: string; tone?: string }) {
   return (
     <div className={"engineering-metric " + tone}>
@@ -82,6 +92,7 @@ function HydraulicProfile({ mass }: { mass: RecordValue }) {
                 <th>سرعت (m/s)</th>
                 <th>عمق (m)</th>
                 <th>پرشدگی</th>
+                <th>وضعیت هیدرولیکی</th>
                 <th>کف ابتدا / انتها (m)</th>
                 <th>سطح آب ابتدا (m)</th>
                 <th>سطح آب انتها (m)</th>
@@ -105,6 +116,7 @@ function HydraulicProfile({ mass }: { mass: RecordValue }) {
                       {percent(item.fill_ratio === null || item.fill_ratio === undefined ? null : Number(item.fill_ratio) * 100)}
                     </span>
                   </td>
+                  <td><span className={"engineering-value-tag " + (item.hydraulic_status === "surcharge" || item.hydraulic_status === "warning" ? "warning" : "good")}>{hydraulicStatusLabel(item.hydraulic_status)}</span></td>
                   <td>{number(item.upstream_invert_m)} / {number(item.downstream_invert_m)}</td>
                   <td>{number(item.water_level_start_m)}</td>
                   <td>{number(item.water_level_end_m)}</td>
@@ -254,7 +266,7 @@ export default function EngineeringAnalysisPanel({ mode, design, onClose }: Prop
           {isNetwork ? <HydraulicProfile mass={mass} /> : <PollutantBalance mass={mass} />}
         </div>
         <footer className="engineering-analysis-footer">
-          <span>وضعیت اجرای طراحی: {design.status}</span>
+          <span>وضعیت اجرای طراحی: {design.status === "partial" ? "مقدماتی / نیازمند کنترل مهندسی" : design.status === "ok" ? "موفق" : design.status}</span>
           <button type="button" onClick={onClose}>بستن گزارش</button>
         </footer>
       </section>

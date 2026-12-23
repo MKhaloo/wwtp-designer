@@ -332,6 +332,7 @@ def build_pdf(project: Project, design: DesignRun | None, boq: list[BoqLine]) ->
                     _p(item.get("slope"), styles),
                     _p(item.get("velocity_mps"), styles),
                     _p(item.get("fill_ratio"), styles),
+                    _p(item.get("hydraulic_status"), styles),
                     _p(item.get("upstream_invert_m"), styles),
                     _p(item.get("downstream_invert_m"), styles),
                     _p(item.get("water_level_start_m"), styles),
@@ -339,7 +340,7 @@ def build_pdf(project: Project, design: DesignRun | None, boq: list[BoqLine]) ->
                 ])
             profile_table = Table(
                 profile_rows,
-                colWidths=[22 * mm, 13 * mm, 14 * mm, 12 * mm, 13 * mm, 11 * mm, 17 * mm, 17 * mm, 17 * mm, 17 * mm],
+                colWidths=[20 * mm, 12 * mm, 13 * mm, 11 * mm, 12 * mm, 10 * mm, 17 * mm, 17 * mm, 15 * mm, 17 * mm, 17 * mm],
                 repeatRows=1,
                 hAlign="RIGHT",
             )
