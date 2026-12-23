@@ -68,6 +68,11 @@ def test_admin_user_lifecycle_and_first_login_password_change(client):
     )
     assert changed.status_code == 200, changed.text
     assert changed.json()["must_change_password"] is False
+    revoked = client.get(
+        "/api/auth/me",
+        headers={"Authorization": f"Bearer {session['access_token']}"},
+    )
+    assert revoked.status_code == 401
 
     new_login = client.post(
         "/api/auth/login",
