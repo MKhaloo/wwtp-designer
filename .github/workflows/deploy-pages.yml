@@ -1,3 +1,4 @@
+# Re-deploy after selecting GitHub Actions as the Pages build source.
 name: Deploy WWTP Designer to GitHub Pages
 
 on:
