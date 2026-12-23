@@ -7,6 +7,7 @@ import DesignBasisPanel from "../components/DesignBasisPanel";
 import { usePlantGraph } from "../components/FlowEditor";
 import { useNetworkGraph } from "../components/NetworkEditor";
 import WorkspaceLayout from "../components/WorkspaceLayout";
+import EngineeringAnalysisPanel from "../components/EngineeringAnalysisPanel";
 
 type Mode = "wwtp" | "network";
 
@@ -47,6 +48,7 @@ export default function ProjectPage({ isAuthenticated }: Props) {
   const [mode, setMode] = useState<Mode>("wwtp");
   const [basisOpen, setBasisOpen] = useState(false);
   const [governanceOpen, setGovernanceOpen] = useState(false);
+  const [analysisOpen, setAnalysisOpen] = useState(false);
   const [qtoByMode, setQtoByMode] = useState<Record<Mode, QtoItem[]>>({ wwtp: [], network: [] });
   const [estimateByMode, setEstimateByMode] = useState<Record<Mode, BoqLine[]>>({ wwtp: [], network: [] });
 
@@ -216,6 +218,15 @@ export default function ProjectPage({ isAuthenticated }: Props) {
           <div className="workspace-toolbar-utilities">
             <button type="button" className="basis-trigger" onClick={() => setGovernanceOpen(true)}>نسخه‌ها و بازبینی</button>
             <button type="button" className="basis-trigger" disabled={isReadOnly} onClick={() => setBasisOpen(true)}>مبنای طراحی</button>
+            <button
+              type="button"
+              className="engineering-analysis-trigger"
+              disabled={!activeDesign || active.dirty}
+              onClick={() => setAnalysisOpen(true)}
+              title={active.dirty ? "ابتدا تغییرات گراف را ذخیره و طراحی را دوباره اجرا کنید." : "مشاهده تحلیل مهندسی آخرین اجرای طراحی"}
+            >
+              {mode === "network" ? "پروفیل هیدرولیکی" : "موازنه بار جرمی"}
+            </button>
           </div>
         </div>
       </div>
@@ -298,6 +309,13 @@ export default function ProjectPage({ isAuthenticated }: Props) {
           standardReference={selectedStd?.reference}
           onClose={() => setBasisOpen(false)}
           onSave={(values) => updateBasis.mutateAsync(values)}
+        />
+      )}
+      {analysisOpen && activeDesign && (
+        <EngineeringAnalysisPanel
+          mode={mode}
+          design={activeDesign}
+          onClose={() => setAnalysisOpen(false)}
         />
       )}
     </div>
