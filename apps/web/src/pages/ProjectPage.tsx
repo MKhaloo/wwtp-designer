@@ -278,7 +278,7 @@ export default function ProjectPage({ isAuthenticated }: Props) {
         {operationMessage && <div className={`operation-message workspace-operation-message ${operationError ? "error" : ""}`} role={operationError ? "alert" : "status"}>{operationMessage}</div>}
       </div>
     </div>
-  </div>
+  );
 
   return (
     <div className="page workspace-page">
