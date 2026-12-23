@@ -315,7 +315,7 @@ export function useDesignGraph(opts: DesignGraphOptions): DesignGraphPanels {
       <p className="muted tiny">واحد را اضافه کنید، سپس روی گره کلیک کنید.</p>
       <div className="palette-list">
         {catalog.map((item) => (
-          <button key={item.unitType} type="button" onClick={() => addUnit(item)}>
+          <button key={item.unitType} type="button" disabled={readOnly} onClick={() => addUnit(item)}>
             {item.labelFa}
           </button>
         ))}
@@ -324,8 +324,8 @@ export function useDesignGraph(opts: DesignGraphOptions): DesignGraphPanels {
         {saving ? "در حال ذخیره…" : dirty ? `${saveLabel} •` : saveLabel}
       </button>}
       {readOnly && <p className="auto-save-note">حالت مشاهده — ویرایش برای این حساب غیرفعال است.</p>}
-      {dirty && <p className="unsaved-note">تغییرات در صف ذخیره خودکار هستند.</p>}
-      {!dirty && !saving && <p className="auto-save-note">ذخیره خودکار فعال است</p>}
+      {!readOnly && dirty && <p className="unsaved-note">تغییرات در صف ذخیره خودکار هستند.</p>}
+      {!readOnly && !dirty && !saving && <p className="auto-save-note">ذخیره خودکار فعال است</p>}
       {message && <p className="muted tiny" role="status">{message}</p>}
     </div>
   );
