@@ -54,13 +54,13 @@ export default function ProjectPage({ isAuthenticated }: Props) {
     queryKey: ["flowsheet", projectId], queryFn: () => api.getFlowsheet(projectId), enabled: validProjectId && isAuthenticated, retry: false, refetchOnWindowFocus: false,
   });
   const networkQuery = useQuery({
-    queryKey: ["network", projectId], queryFn: () => api.getNetwork(projectId), enabled: validProjectId, refetchOnWindowFocus: false,
+    queryKey: ["network", projectId], queryFn: () => api.getNetwork(projectId), enabled: validProjectId && isAuthenticated, retry: false, refetchOnWindowFocus: false,
   });
   const latestPlantDesignQuery = useQuery({
     queryKey: ["design", projectId, "wwtp"], queryFn: () => api.latestDesign(projectId, "plant"), enabled: validProjectId && isAuthenticated, retry: false,
   });
   const latestNetworkDesignQuery = useQuery({
-    queryKey: ["design", projectId, "network"], queryFn: () => api.latestDesign(projectId, "network"), enabled: validProjectId, retry: false,
+    queryKey: ["design", projectId, "network"], queryFn: () => api.latestDesign(projectId, "network"), enabled: validProjectId && isAuthenticated, retry: false,
   });
 
   const project = projectQuery.data;
