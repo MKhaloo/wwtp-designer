@@ -74,9 +74,17 @@ export default function UnitInspector({
 
   if (!schema) {
     return (
-      <div className="inspector docked">
-        <h3>برگه واحد</h3>
-        <p className="muted">{emptyHint}</p>
+      <div className="inspector docked inspector-empty">
+        <div className="inspector-empty-card">
+          <span className="eyebrow">UNIT INSPECTOR</span>
+          <h3>برگه واحد</h3>
+          <p className="muted">{emptyHint}</p>
+          <div className="inspector-empty-steps">
+            <div><b>۱</b><span>یک واحد از پالت سمت راست اضافه کنید.</span></div>
+            <div><b>۲</b><span>برای مشاهده راهنما و پارامترها، واحد را انتخاب کنید.</span></div>
+            <div><b>۳</b><span>ورودی‌ها را کنترل و سپس طراحی را اجرا کنید.</span></div>
+          </div>
+        </div>
       </div>
     );
   }
@@ -104,7 +112,7 @@ export default function UnitInspector({
           </span>
           <select
             value={String(value)}
-            disabled={field.editable === false}
+            disabled={readOnly || field.editable === false}
             onChange={(e) => setDraft((d) => ({ ...d, [field.key]: e.target.value }))}
           >
             {field.options.map((o) => (

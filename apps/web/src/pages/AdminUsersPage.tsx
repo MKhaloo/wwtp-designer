@@ -35,6 +35,7 @@ export default function AdminUsersPage({ currentUsername, currentUserId }: Props
   const [resetFor, setResetFor] = useState<number | null>(null);
   const [resetPassword, setResetPassword] = useState("");
   const [notice, setNotice] = useState("");
+  const [userSearch, setUserSearch] = useState("");
 
   const selectedProjectData = projects.find((project) => project.id === selectedProject);
   const membersQuery = useQuery({
@@ -48,6 +49,15 @@ export default function AdminUsersPage({ currentUsername, currentUserId }: Props
     () => users.filter((user) => user.is_active && user.id !== selectedProjectData?.owner_id && !members.some((member) => member.user_id === user.id)),
     [users, selectedProjectData, members],
   );
+
+  const filteredUsers = useMemo(() => {
+    const needle = userSearch.trim().toLocaleLowerCase();
+    if (!needle) return users;
+    return users.filter((user) =>
+      [user.full_name, user.username, user.email || "", roleLabels[user.role] || user.role]
+        .some((value) => value.toLocaleLowerCase().includes(needle)),
+    );
+  }, [users, userSearch]);
 
   const createUser = useMutation({
     mutationFn: () => api.createUser({ username, full_name: fullName, email: email || null, role, password }),
@@ -162,14 +172,21 @@ export default function AdminUsersPage({ currentUsername, currentUserId }: Props
       <section className="admin-users-card">
         <div className="admin-section-heading">
           <div><span className="admin-section-kicker">فهرست دسترسی‌ها</span><h2>کاربران سامانه</h2></div>
-          <span className="admin-count-pill">{users.length.toLocaleString("fa-IR")} کاربر</span>
+          <span className="admin-count-pill">{users.length.toLocaleString("fa-IR")} حساب</span>
         </div>
-        {usersQuery.isLoading ? <div className="admin-loading">در حال دریافت کاربران…</div> : users.length === 0 ? <div className="admin-empty">هنوز کاربری ایجاد نشده است.</div> : (
+        <div className="admin-users-toolbar">
+          <label className="admin-user-search">
+            <span aria-hidden="true">⌕</span>
+            <input value={userSearch} onChange={(event) => setUserSearch(event.target.value)} placeholder="جستجوی نام، نام کاربری، ایمیل یا نقش…" aria-label="جستجوی کاربران سامانه" />
+          </label>
+          <span className="admin-users-result-count">{filteredUsers.length.toLocaleString("fa-IR")} نتیجه</span>
+        </div>
+        {usersQuery.isLoading ? <div className="admin-loading">در حال دریافت کاربران…</div> : users.length === 0 ? <div className="admin-empty">هنوز کاربری ایجاد نشده است.</div> : filteredUsers.length === 0 ? <div className="admin-empty">کاربری با عبارت جستجو‌شده پیدا نشد.</div> : (
           <div className="admin-table-wrap">
             <table className="admin-table">
               <thead><tr><th>کاربر</th><th>نقش</th><th>پروژه‌ها</th><th>آخرین ورود</th><th>وضعیت</th><th>عملیات</th></tr></thead>
               <tbody>
-                {users.map((user) => {
+                {filteredUsers.map((user) => {
                   const isSelf = user.id === currentUserId || user.username === currentUsername;
                   return <tr key={user.id}>
                     <td><div className="admin-user-identity"><span className="admin-avatar">{user.full_name.trim().slice(0, 1)}</span><span><strong>{user.full_name}</strong><small>@{user.username}{user.email ? " · " + user.email : ""}</small></span></div></td>
