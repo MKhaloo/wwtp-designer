@@ -30,7 +30,7 @@ def ensure_bootstrap_admin() -> None:
                 role="admin",
                 hashed_password=hash_password(password),
                 is_active=True,
-                must_change_password=False,
+                must_change_password=True,
             )
             db.add(admin)
             db.flush()
