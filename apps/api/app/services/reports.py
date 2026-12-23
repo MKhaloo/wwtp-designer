@@ -322,6 +322,7 @@ def build_pdf(project: Project, design: DesignRun | None, boq: list[BoqLine]) ->
                 _p("لوله", styles), _p("DN mm", styles), _p("Q L/s", styles),
                 _p("شیب", styles), _p("V m/s", styles), _p("y/D", styles),
                 _p("کف ابتدا m", styles), _p("کف انتها m", styles),
+                _p("سطح آب ابتدا m", styles), _p("سطح آب انتها m", styles),
             ]]
             for item in segments:
                 profile_rows.append([
@@ -333,10 +334,12 @@ def build_pdf(project: Project, design: DesignRun | None, boq: list[BoqLine]) ->
                     _p(item.get("fill_ratio"), styles),
                     _p(item.get("upstream_invert_m"), styles),
                     _p(item.get("downstream_invert_m"), styles),
+                    _p(item.get("water_level_start_m"), styles),
+                    _p(item.get("water_level_end_m"), styles),
                 ])
             profile_table = Table(
                 profile_rows,
-                colWidths=[27 * mm, 17 * mm, 18 * mm, 15 * mm, 17 * mm, 15 * mm, 27 * mm, 27 * mm],
+                colWidths=[22 * mm, 13 * mm, 14 * mm, 12 * mm, 13 * mm, 11 * mm, 17 * mm, 17 * mm, 17 * mm, 17 * mm],
                 repeatRows=1,
                 hAlign="RIGHT",
             )

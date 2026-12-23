@@ -83,6 +83,8 @@ function HydraulicProfile({ mass }: { mass: RecordValue }) {
                 <th>عمق (m)</th>
                 <th>پرشدگی</th>
                 <th>کف ابتدا / انتها (m)</th>
+                <th>سطح آب ابتدا (m)</th>
+                <th>سطح آب انتها (m)</th>
               </tr>
             </thead>
             <tbody>
@@ -104,6 +106,8 @@ function HydraulicProfile({ mass }: { mass: RecordValue }) {
                     </span>
                   </td>
                   <td>{number(item.upstream_invert_m)} / {number(item.downstream_invert_m)}</td>
+                  <td>{number(item.water_level_start_m)}</td>
+                  <td>{number(item.water_level_end_m)}</td>
                 </tr>
               ))}
             </tbody>
