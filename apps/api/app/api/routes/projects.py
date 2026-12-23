@@ -662,6 +662,7 @@ def report_excel(
         boq,
         traces=run.traces,
         unit_results=run.unit_results,
+        mass_balance=run.mass_balance,
     )
     return Response(
         content=xlsx,
