@@ -1,0 +1,14 @@
+{
+  "name": "تصفیه‌خانه فاضلاب شهری نمونه — لجن فعال",
+  "description": "پروژه نمونه v0.1 برای صحت‌سنجی مسیر DWA و فلو شیت ASP",
+  "capacity_m3_d": 10000,
+  "bod_mg_l": 250,
+  "cod_mg_l": 500,
+  "tss_mg_l": 220,
+  "tn_mg_l": 40,
+  "tp_mg_l": 7,
+  "temperature_c": 15,
+  "effluent_bod_mg_l": 20,
+  "effluent_tss_mg_l": 20,
+  "standard_id": "dwa_a131"
+}

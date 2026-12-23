@@ -1,0 +1,58 @@
+import type { Edge, Node, Viewport } from "@xyflow/react";
+import { useCallback } from "react";
+import { api } from "../api";
+import { useDesignGraph } from "../hooks/useDesignGraph";
+
+type Props = {
+  projectId: number;
+  initialNodes: Node[];
+  initialEdges: Edge[];
+  initialViewport?: Viewport | Record<string, unknown>;
+  unitParams?: Record<string, Record<string, unknown>>;
+  qtoItems?: { code: string; description: string; quantity: number; unit: string; source_unit: string }[];
+  traces?: {
+    unit_type?: string;
+    formula_id: string;
+    name: string;
+    equation?: string;
+    outputs?: unknown;
+    assumptions?: string;
+  }[];
+  onSaved?: () => void;
+  onParamsSaved?: () => void;
+};
+
+export function useNetworkGraph(props: Props) {
+  const catalogLoader = useCallback(() => api.networkUnitCatalog(), []);
+  const saveGraph = useCallback(
+    (body: { nodes: Node[]; edges: Edge[]; viewport: Viewport | Record<string, unknown> }) =>
+      api.saveNetwork(props.projectId, body),
+    [props.projectId]
+  );
+  return useDesignGraph({
+    projectId: props.projectId,
+    standardId: "network_gravity",
+    initialNodes: props.initialNodes,
+    initialEdges: props.initialEdges,
+    initialViewport: props.initialViewport,
+    unitParams: props.unitParams,
+    qtoItems: props.qtoItems,
+    traces: props.traces,
+    catalogLoader,
+    saveGraph,
+    onSaved: props.onSaved,
+    onParamsSaved: props.onParamsSaved,
+    saveLabel: "ذخیره شبکه",
+  });
+}
+
+export default function NetworkEditor(props: Props) {
+  const panels = useNetworkGraph(props);
+  return (
+    <div className="flow-layout">
+      <aside>{panels.palette}</aside>
+      <div>{panels.canvas}</div>
+      <aside>{panels.inspector}</aside>
+    </div>
+  );
+}

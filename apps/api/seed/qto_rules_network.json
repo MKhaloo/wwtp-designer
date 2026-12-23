@@ -1,0 +1,44 @@
+[
+  {
+    "driver": "pipe_length_m",
+    "code": "PIPE-LEN",
+    "description_template": "لوله فاضلاب {unit_label}",
+    "unit": "m",
+    "factor": 1.0
+  },
+  {
+    "driver": "trench_excavation_m3",
+    "code": "TRENCH-EXC",
+    "description_template": "خاکبرداری ترانشه {unit_label}",
+    "unit": "m3",
+    "factor": 1.0
+  },
+  {
+    "driver": "excavation_m3",
+    "code": "NET-EXC",
+    "description_template": "خاکبرداری {unit_label}",
+    "unit": "m3",
+    "factor": 1.0
+  },
+  {
+    "driver": "concrete_m3",
+    "code": "NET-CONC",
+    "description_template": "بتن {unit_label}",
+    "unit": "m3",
+    "factor": 1.0
+  },
+  {
+    "driver": "manhole_count",
+    "code": "MH-COUNT",
+    "description_template": "منهول {unit_label}",
+    "unit": "ea",
+    "factor": 1.0
+  },
+  {
+    "driver": "equipment_count",
+    "code": "NET-EQ",
+    "description_template": "تجهیزات {unit_label}",
+    "unit": "ea",
+    "factor": 1.0
+  }
+]

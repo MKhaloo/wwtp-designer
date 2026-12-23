@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+apps/api/*.db
+apps/api/**/*.db
+apps/api/wheels/
+*.whl
+
+# Node
+node_modules/
+apps/web/dist/
+npm-debug.log*
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.log
+.env
+.env.*
+!.env.example
+
+# Generated artifacts and local package mirrors
+.tmp/
+**/pip.conf
+
+# Docker volumes / junk
+*.sqlite*

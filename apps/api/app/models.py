@@ -1,0 +1,129 @@
+from datetime import datetime, timezone
+
+from sqlalchemy import DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.types import JSON
+
+from app.core.database import Base
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class Project(Base):
+    __tablename__ = "projects"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str] = mapped_column(Text, default="")
+    capacity_m3_d: Mapped[float] = mapped_column(Float, default=10000.0)
+    bod_mg_l: Mapped[float] = mapped_column(Float, default=250.0)
+    cod_mg_l: Mapped[float] = mapped_column(Float, default=500.0)
+    tss_mg_l: Mapped[float] = mapped_column(Float, default=220.0)
+    tn_mg_l: Mapped[float] = mapped_column(Float, default=40.0)
+    tp_mg_l: Mapped[float] = mapped_column(Float, default=7.0)
+    temperature_c: Mapped[float] = mapped_column(Float, default=15.0)
+    effluent_bod_mg_l: Mapped[float] = mapped_column(Float, default=20.0)
+    effluent_tss_mg_l: Mapped[float] = mapped_column(Float, default=20.0)
+    standard_id: Mapped[str] = mapped_column(String(50), default="dwa_a131")
+
+    # Enriched intake (JSON-friendly extras)
+    peak_factor: Mapped[float] = mapped_column(Float, default=2.0)
+    q_min_factor: Mapped[float] = mapped_column(Float, default=0.4)
+    temperature_summer_c: Mapped[float | None] = mapped_column(Float, nullable=True)
+    temperature_winter_c: Mapped[float | None] = mapped_column(Float, nullable=True)
+    elevation_m: Mapped[float] = mapped_column(Float, default=0.0)
+    vss_mg_l: Mapped[float | None] = mapped_column(Float, nullable=True)
+    nh4_mg_l: Mapped[float | None] = mapped_column(Float, nullable=True)
+    alkalinity_mg_l: Mapped[float | None] = mapped_column(Float, nullable=True)
+    effluent_tn_mg_l: Mapped[float | None] = mapped_column(Float, nullable=True)
+    effluent_tp_mg_l: Mapped[float | None] = mapped_column(Float, nullable=True)
+    effluent_nh4_mg_l: Mapped[float | None] = mapped_column(Float, nullable=True)
+    unit_params: Mapped[dict] = mapped_column(JSON, default=dict)
+
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+    flowsheet: Mapped["Flowsheet | None"] = relationship(back_populates="project", uselist=False)
+    network: Mapped["NetworkGraph | None"] = relationship(back_populates="project", uselist=False)
+    design_runs: Mapped[list["DesignRun"]] = relationship(back_populates="project")
+    quantity_items: Mapped[list["QuantityItem"]] = relationship(back_populates="project")
+    boq_lines: Mapped[list["BoqLine"]] = relationship(back_populates="project")
+
+
+class Flowsheet(Base):
+    __tablename__ = "flowsheets"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), unique=True)
+    nodes: Mapped[dict | list] = mapped_column(JSON, default=list)
+    edges: Mapped[dict | list] = mapped_column(JSON, default=list)
+    viewport: Mapped[dict] = mapped_column(JSON, default=dict)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+    project: Mapped[Project] = relationship(back_populates="flowsheet")
+
+
+class NetworkGraph(Base):
+    __tablename__ = "network_graphs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), unique=True)
+    nodes: Mapped[dict | list] = mapped_column(JSON, default=list)
+    edges: Mapped[dict | list] = mapped_column(JSON, default=list)
+    viewport: Mapped[dict] = mapped_column(JSON, default=dict)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+    project: Mapped[Project] = relationship(back_populates="network")
+
+
+class DesignRun(Base):
+    __tablename__ = "design_runs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"))
+    standard_id: Mapped[str] = mapped_column(String(50))
+    run_kind: Mapped[str] = mapped_column(String(20), default="plant")
+    status: Mapped[str] = mapped_column(String(30), default="ok")
+    message: Mapped[str] = mapped_column(Text, default="")
+    input_snapshot: Mapped[dict] = mapped_column(JSON, default=dict)
+    graph_snapshot: Mapped[dict] = mapped_column(JSON, default=dict)
+    input_hash: Mapped[str] = mapped_column(String(64), default="")
+    unit_results: Mapped[dict] = mapped_column(JSON, default=dict)
+    traces: Mapped[list] = mapped_column(JSON, default=list)
+    mass_balance: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    project: Mapped[Project] = relationship(back_populates="design_runs")
+
+
+class QuantityItem(Base):
+    __tablename__ = "quantity_items"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"))
+    design_run_id: Mapped[int | None] = mapped_column(ForeignKey("design_runs.id"), nullable=True)
+    code: Mapped[str] = mapped_column(String(50))
+    description: Mapped[str] = mapped_column(String(300))
+    unit: Mapped[str] = mapped_column(String(20))
+    quantity: Mapped[float] = mapped_column(Float)
+    source_unit: Mapped[str] = mapped_column(String(50), default="")
+
+    project: Mapped[Project] = relationship(back_populates="quantity_items")
+
+
+class BoqLine(Base):
+    __tablename__ = "boq_lines"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"))
+    design_run_id: Mapped[int | None] = mapped_column(ForeignKey("design_runs.id"), nullable=True)
+    price_book_code: Mapped[str] = mapped_column(String(50))
+    description: Mapped[str] = mapped_column(String(300))
+    unit: Mapped[str] = mapped_column(String(20))
+    quantity: Mapped[float] = mapped_column(Float)
+    unit_price: Mapped[float] = mapped_column(Float)
+    total_price: Mapped[float] = mapped_column(Float)
+
+    project: Mapped[Project] = relationship(back_populates="boq_lines")

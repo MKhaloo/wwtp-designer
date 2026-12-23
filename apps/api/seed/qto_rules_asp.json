@@ -1,0 +1,30 @@
+[
+  {
+    "driver": "concrete_m3",
+    "code": "CONC-UNIT",
+    "description_template": "بتن‌ریزی واحد {unit_label}",
+    "unit": "m3",
+    "factor": 1.0
+  },
+  {
+    "driver": "excavation_m3",
+    "code": "EXC-UNIT",
+    "description_template": "خاکبرداری واحد {unit_label}",
+    "unit": "m3",
+    "factor": 1.0
+  },
+  {
+    "driver": "formwork_m2",
+    "code": "FORM-UNIT",
+    "description_template": "قالب‌بندی واحد {unit_label}",
+    "unit": "m2",
+    "factor": 1.0
+  },
+  {
+    "driver": "equipment_count",
+    "code": "EQ-UNIT",
+    "description_template": "تجهیزات اصلی واحد {unit_label}",
+    "unit": "ea",
+    "factor": 1.0
+  }
+]

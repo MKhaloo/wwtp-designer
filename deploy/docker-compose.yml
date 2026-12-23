@@ -1,0 +1,61 @@
+name: wwtp-designer
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-wwtp}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in deploy/.env}
+      POSTGRES_DB: ${POSTGRES_DB:-wwtp}
+    volumes:
+      - wwtp_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-wwtp} -d ${POSTGRES_DB:-wwtp}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  api:
+    image: wwtp-api:0.2.0
+    build:
+      context: ../apps/api
+    environment:
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-wwtp}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-wwtp}
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in deploy/.env}
+      APP_ENV: production
+      ALLOW_ANONYMOUS_DEV: "false"
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:18080}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    restart: unless-stopped
+
+  web:
+    image: wwtp-web:0.2.0
+    build:
+      context: ../apps/web
+      args:
+        VITE_API_BASE: ""
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:18080:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  wwtp_pg:

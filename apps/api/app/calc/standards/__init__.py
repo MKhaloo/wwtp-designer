@@ -1,0 +1,1 @@
+"""Design standard adapters."""
