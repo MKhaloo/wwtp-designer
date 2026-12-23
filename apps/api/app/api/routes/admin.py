@@ -86,6 +86,9 @@ def update_user(
         raise HTTPException(status_code=404, detail="کاربر یافت نشد")
 
     patch = body.model_dump(exclude_unset=True)
+    for required_field in ("full_name", "role", "is_active"):
+        if required_field in patch and patch[required_field] is None:
+            raise HTTPException(status_code=422, detail="فیلد نقش، وضعیت یا نام کامل نمی‌تواند خالی باشد")
     if user.id == actor.get("id"):
         if patch.get("is_active") is False or patch.get("role") not in (None, "admin"):
             raise HTTPException(status_code=400, detail="نمی‌توانید دسترسی مدیریتی حساب خود را حذف کنید")
@@ -182,6 +185,8 @@ def set_project_member(
     user = db.get(User, user_id)
     if project is None or user is None:
         raise HTTPException(status_code=404, detail="پروژه یا کاربر یافت نشد")
+    if not user.is_active:
+        raise HTTPException(status_code=400, detail="برای کاربر غیرفعال نمی‌توان دسترسی تعریف کرد")
     if project.owner_id == user_id:
         raise HTTPException(status_code=400, detail="مالک پروژه از قبل دسترسی کامل دارد")
     member = db.query(ProjectMember).filter(
