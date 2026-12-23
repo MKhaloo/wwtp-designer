@@ -11,7 +11,7 @@ export default function App() {
   const queryClient = useQueryClient();
   const isWorkspace = location.pathname.startsWith("/projects/");
   const [session, setSession] = useState<AuthSession | null>(() => getAuthSession());
-  const [loginOpen, setLoginOpen] = useState(false);
+  const [loginOpen, setLoginOpen] = useState(() => !getAuthSession());
   const [authNotice, setAuthNotice] = useState("");
 
   useEffect(() => {
@@ -58,8 +58,8 @@ export default function App() {
       {isWorkspace && <div className="workspace-session-bar">{sessionControl}</div>}
       <main className={isWorkspace ? "main workspace-main" : "main"}>
         <Routes>
-          <Route path="/" element={<ProjectListPage />} />
-          <Route path="/projects/:id" element={<ProjectPage />} />
+          <Route path="/" element={<ProjectListPage isAuthenticated={Boolean(session)} />} />
+          <Route path="/projects/:id" element={<ProjectPage isAuthenticated={Boolean(session)} />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
