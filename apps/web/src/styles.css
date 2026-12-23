@@ -2267,3 +2267,16 @@ button.session-control { text-align: right; }
 .dashboard-page, .admin-page { display: grid; width: 100%; margin: 0 auto; }
 .dashboard-page { max-width: 1600px; }
 .admin-page { max-width: 1440px; }
+
+
+.readonly-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: .32rem .58rem;
+  border: 1px solid #eadbb9;
+  border-radius: 999px;
+  color: #8b6825;
+  background: #fff9ed;
+  font-size: .65rem;
+  font-weight: 700;
+}
