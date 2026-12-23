@@ -192,6 +192,28 @@ def get_project(project_id: int, db: Session = Depends(get_db), _user=Depends(ge
     return _get_project(db, project_id, _user)
 
 
+@router.get("/{project_id}/permissions")
+def project_permissions(
+    project_id: int,
+    db: Session = Depends(get_db),
+    _user=Depends(get_current_user),
+) -> dict:
+    project = _get_project(db, project_id, _user)
+    if _user.get("role") == "admin" or _user.get("is_dev"):
+        access_role = "admin"
+    elif _user.get("role") == "viewer":
+        access_role = "viewer"
+    elif project.owner_id == _user.get("id"):
+        access_role = "owner"
+    else:
+        member = db.query(ProjectMember).filter(
+            ProjectMember.project_id == project_id,
+            ProjectMember.user_id == _user.get("id"),
+        ).one_or_none()
+        access_role = member.role if member else "viewer"
+    return {"project_id": project_id, "role": access_role, "can_edit": access_role in ("admin", "owner", "editor")}
+
+
 @router.patch("/{project_id}", response_model=ProjectOut)
 def update_project(
     project_id: int,
