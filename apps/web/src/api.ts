@@ -237,7 +237,7 @@ export const api = {
     }),
   me: () => request<{ user_id: number | null; username: string; email: string | null; role: string; full_name: string; must_change_password: boolean }>("/api/auth/me"),
   changePassword: (current_password: string, new_password: string) =>
-    request<{ status: string; must_change_password: boolean }>("/api/auth/change-password", {
+    request<{ status: string; must_change_password: boolean; access_token: string; token_type: string }>("/api/auth/change-password", {
       method: "POST",
       body: JSON.stringify({ current_password, new_password }),
     }),
