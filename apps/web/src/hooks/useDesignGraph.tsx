@@ -1,5 +1,6 @@
 import {
   Background,
+  ConnectionLineType,
   Controls,
   MiniMap,
   ReactFlow,
@@ -20,6 +21,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { api, type UnitCatalogItem, type UnitSchema } from "../api";
 import UnitInspector from "../components/UnitInspector";
 import UnitNode, { type UnitNodeData } from "../components/UnitNode";
+import { inspectFlowGraph, layoutFlowNodes, styleFlowEdges } from "../utils/graphLayout";
 
 const nodeTypes = { unitNode: UnitNode };
 
@@ -102,6 +104,7 @@ export function useDesignGraph(opts: DesignGraphOptions): DesignGraphPanels {
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
   const [catalog, setCatalog] = useState<UnitCatalogItem[]>([]);
   const [catalogSearch, setCatalogSearch] = useState("");
+  const [showDiagnostics, setShowDiagnostics] = useState(false);
   const [selected, setSelected] = useState<Node | null>(null);
   const [schema, setSchema] = useState<UnitSchema | null>(null);
   const [draft, setDraft] = useState<Record<string, unknown>>({});
@@ -207,6 +210,33 @@ export function useDesignGraph(opts: DesignGraphOptions): DesignGraphPanels {
     );
   }, [catalog, catalogSearch]);
 
+  const isNetwork = standardId === "network_gravity";
+  const graphCheck = useMemo(() => inspectFlowGraph(nodes, edges), [nodes, edges]);
+  const renderedEdges = useMemo(
+    () => styleFlowEdges(edges, nodes, isNetwork),
+    [edges, nodes, isNetwork],
+  );
+
+  const handleFitView = useCallback(() => {
+    if (!flowInstance) return;
+    void flowInstance.fitView({ padding: 0.2, duration: 420 }).then(() => {
+      setViewport(flowInstance.getViewport());
+    });
+  }, [flowInstance]);
+
+  const handleAutoLayout = useCallback(() => {
+    if (readOnly || nodes.length === 0) return;
+    setNodes(layoutFlowNodes(nodes, edges));
+    markDirty();
+    setMessage("چیدمان خودکار اعمال شد؛ حلقه‌های بازچرخانی حفظ شده‌اند.");
+    window.requestAnimationFrame(() => {
+      if (!flowInstance) return;
+      void flowInstance.fitView({ padding: 0.2, duration: 480 }).then(() => {
+        setViewport(flowInstance.getViewport());
+      });
+    });
+  }, [nodes, edges, readOnly, setNodes, markDirty, flowInstance]);
+
   useEffect(() => {
     if (!selectedType) {
       setSchema(null);
@@ -262,12 +292,14 @@ export function useDesignGraph(opts: DesignGraphOptions): DesignGraphPanels {
   function addUnit(item: UnitCatalogItem) {
     if (readOnly) return;
     const id = `${item.unitType}_${Date.now()}`;
+    const rightmost = nodes.length ? Math.max(...nodes.map((node) => node.position.x)) : 52;
+    const uppermost = nodes.length ? Math.min(...nodes.map((node) => node.position.y)) : 112;
     setNodes((ns) => [
       ...ns,
       {
         id,
         type: "unitNode",
-        position: { x: 80 + Math.random() * 200, y: 80 + Math.random() * 160 },
+        position: { x: Math.ceil((rightmost + 336) / 20) * 20, y: Math.round(uppermost / 20) * 20 },
         data: {
           unitType: item.unitType,
           labelFa: item.labelFa,
@@ -360,14 +392,83 @@ export function useDesignGraph(opts: DesignGraphOptions): DesignGraphPanels {
     </div>
   );
 
+  const issueCount = graphCheck.errors + graphCheck.warnings;
+  const qualityState = graphCheck.errors ? "has-errors" : graphCheck.warnings ? "has-warnings" : "is-clean";
+
   const canvas = (
     <div className="flow-canvas docked">
+      <div className="flow-canvas-toolbar" aria-label="ابزارهای فلوشیت">
+        <div className="flow-toolbar-actions">
+          <button type="button" className="flow-tool-primary" onClick={handleAutoLayout} disabled={readOnly || nodes.length === 0}>
+            <span aria-hidden="true">⌘</span> چیدمان خودکار
+          </button>
+          <button type="button" className="flow-tool-secondary" onClick={handleFitView} disabled={nodes.length === 0}>
+            <span aria-hidden="true">⌖</span> نمایش همه
+          </button>
+        </div>
+        <div className="flow-toolbar-status">
+          <span className="flow-count-pill">{nodes.length.toLocaleString("fa-IR")} واحد</span>
+          <span className="flow-count-pill">{edges.length.toLocaleString("fa-IR")} اتصال</span>
+          <button
+            type="button"
+            className={`flow-quality-trigger ${qualityState}`}
+            onClick={() => setShowDiagnostics((open) => !open)}
+            aria-expanded={showDiagnostics}
+            aria-controls="flow-quality-panel"
+          >
+            کنترل کیفیت
+            <span className="flow-quality-count">{issueCount.toLocaleString("fa-IR")}</span>
+          </button>
+        </div>
+      </div>
+
+      {showDiagnostics && (
+        <section className="flow-quality-panel" id="flow-quality-panel" aria-label="گزارش کنترل کیفیت فلوشیت">
+          <div className="flow-quality-head">
+            <div>
+              <strong>کنترل ساختار فلوشیت</strong>
+              <small>بررسی اتصال‌ها و حلقه‌های جریان</small>
+            </div>
+            <button type="button" onClick={() => setShowDiagnostics(false)} aria-label="بستن گزارش">×</button>
+          </div>
+          <div className="flow-quality-summary">
+            <span className="quality-error">خطا {graphCheck.errors.toLocaleString("fa-IR")}</span>
+            <span className="quality-warning">هشدار {graphCheck.warnings.toLocaleString("fa-IR")}</span>
+            <span className="quality-info">اطلاع {graphCheck.infos.toLocaleString("fa-IR")}</span>
+          </div>
+          {graphCheck.issues.length === 0 ? (
+            <div className="flow-quality-clean">
+              <b>ساختار اتصال‌ها سالم است.</b>
+              <span>مورد ساختاری قابل گزارش در گراف فعلی پیدا نشد.</span>
+            </div>
+          ) : (
+            <ul className="flow-quality-list">
+              {graphCheck.issues.map((issue) => (
+                <li key={issue.id} className={`quality-issue quality-${issue.severity}`}>
+                  <span className="quality-issue-mark" aria-hidden="true">
+                    {issue.severity === "error" ? "!" : issue.severity === "warning" ? "△" : "i"}
+                  </span>
+                  <span>
+                    <strong>{issue.title}</strong>
+                    <small>{issue.description}</small>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="flow-quality-note">این کنترل، ساختار گراف را بررسی می‌کند و جایگزین بازبینی مهندسی یا تأیید محاسبات طراحی نیست.</p>
+        </section>
+      )}
+
       <ReactFlow
         nodes={nodes}
-        edges={edges}
+        edges={renderedEdges}
         onNodesChange={handleNodesChange}
         onEdgesChange={handleEdgesChange}
         onConnect={onConnect}
+        connectionLineType={ConnectionLineType.SmoothStep}
+        snapToGrid
+        snapGrid={[20, 20]}
         nodesDraggable={!readOnly}
         nodesConnectable={!readOnly}
         edgesReconnectable={!readOnly}
@@ -381,6 +482,7 @@ export function useDesignGraph(opts: DesignGraphOptions): DesignGraphPanels {
         }}
         defaultViewport={normalizeViewport(initialViewport)}
         fitView={!hasStoredViewport(initialViewport)}
+        fitViewOptions={{ padding: 0.2 }}
         proOptions={{ hideAttribution: true }}
       >
         <Background gap={22} size={1} color="#cfe3e4" />
