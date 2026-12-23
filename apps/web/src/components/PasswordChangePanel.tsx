@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { api } from "../api";
 
-type Props = { onComplete: () => void };
+type Props = { onComplete: (accessToken: string) => void };
 
 export default function PasswordChangePanel({ onComplete }: Props) {
   const [currentPassword, setCurrentPassword] = useState("");
@@ -24,9 +24,9 @@ export default function PasswordChangePanel({ onComplete }: Props) {
     }
     setPending(true);
     try {
-      await api.changePassword(currentPassword, newPassword);
+      const result = await api.changePassword(currentPassword, newPassword);
       setDone(true);
-      window.setTimeout(onComplete, 500);
+      window.setTimeout(() => onComplete(result.access_token), 500);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "تغییر رمز انجام نشد.");
     } finally {
