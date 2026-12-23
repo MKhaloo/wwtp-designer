@@ -49,6 +49,7 @@ export default function ProjectPage({ isAuthenticated }: Props) {
   const [basisOpen, setBasisOpen] = useState(false);
   const [governanceOpen, setGovernanceOpen] = useState(false);
   const [analysisOpen, setAnalysisOpen] = useState(false);
+  const [analysisStale, setAnalysisStale] = useState(false);
   const [qtoByMode, setQtoByMode] = useState<Record<Mode, QtoItem[]>>({ wwtp: [], network: [] });
   const [estimateByMode, setEstimateByMode] = useState<Record<Mode, BoqLine[]>>({ wwtp: [], network: [] });
 
@@ -80,6 +81,8 @@ export default function ProjectPage({ isAuthenticated }: Props) {
       qc.setQueryData(["project", projectId], updated);
       setQtoByMode({ wwtp: [], network: [] });
       setEstimateByMode({ wwtp: [], network: [] });
+      setAnalysisStale(true);
+      setAnalysisOpen(false);
     },
   });
   const updateStandard = useMutation({
@@ -88,6 +91,8 @@ export default function ProjectPage({ isAuthenticated }: Props) {
       qc.setQueryData(["project", projectId], updated);
       setQtoByMode((current) => ({ ...current, wwtp: [] }));
       setEstimateByMode((current) => ({ ...current, wwtp: [] }));
+      setAnalysisStale(true);
+      setAnalysisOpen(false);
     },
   });
 
@@ -99,8 +104,20 @@ export default function ProjectPage({ isAuthenticated }: Props) {
     setEstimateByMode((current) => ({ ...current, [target]: [] }));
   }
 
-  const runPlantDesign = useMutation({ mutationFn: () => api.runDesign(projectId), onSuccess: () => invalidateAfterRun("wwtp") });
-  const runNetworkDesign = useMutation({ mutationFn: () => api.runNetworkDesign(projectId), onSuccess: () => invalidateAfterRun("network") });
+  const runPlantDesign = useMutation({
+    mutationFn: () => api.runDesign(projectId),
+    onSuccess: async () => {
+      await invalidateAfterRun("wwtp");
+      setAnalysisStale(false);
+    },
+  });
+  const runNetworkDesign = useMutation({
+    mutationFn: () => api.runNetworkDesign(projectId),
+    onSuccess: async () => {
+      await invalidateAfterRun("network");
+      setAnalysisStale(false);
+    },
+  });
   const runQto = useMutation({
     mutationFn: ({ target, designRunId }: { target: Mode; designRunId: number }) => api.runQto(projectId, designKind(target), designRunId),
     onSuccess: (items, { target }) => {
@@ -139,8 +156,16 @@ export default function ProjectPage({ isAuthenticated }: Props) {
     unitParams: project?.unit_params,
     qtoItems: qtoByMode.wwtp,
     traces: plantDesign?.traces || [],
-    onSaved: () => qc.invalidateQueries({ queryKey: ["flowsheet", projectId] }),
-    onParamsSaved: () => qc.invalidateQueries({ queryKey: ["project", projectId] }),
+    onSaved: () => {
+      setAnalysisStale(true);
+      setAnalysisOpen(false);
+      return qc.invalidateQueries({ queryKey: ["flowsheet", projectId] });
+    },
+    onParamsSaved: () => {
+      setAnalysisStale(true);
+      setAnalysisOpen(false);
+      return qc.invalidateQueries({ queryKey: ["project", projectId] });
+    },
     readOnly: isReadOnly,
   });
   const networkPanels = useNetworkGraph({
@@ -151,8 +176,16 @@ export default function ProjectPage({ isAuthenticated }: Props) {
     unitParams: project?.unit_params,
     qtoItems: qtoByMode.network,
     traces: networkDesign?.traces || [],
-    onSaved: () => qc.invalidateQueries({ queryKey: ["network", projectId] }),
-    onParamsSaved: () => qc.invalidateQueries({ queryKey: ["project", projectId] }),
+    onSaved: () => {
+      setAnalysisStale(true);
+      setAnalysisOpen(false);
+      return qc.invalidateQueries({ queryKey: ["network", projectId] });
+    },
+    onParamsSaved: () => {
+      setAnalysisStale(true);
+      setAnalysisOpen(false);
+      return qc.invalidateQueries({ queryKey: ["project", projectId] });
+    },
     readOnly: isReadOnly,
   });
 
@@ -182,6 +215,11 @@ export default function ProjectPage({ isAuthenticated }: Props) {
   const activeDesign = mode === "network" ? networkDesign : plantDesign;
   const activeRun = mode === "network" ? runNetworkDesign : runPlantDesign;
   const activeGraphQuery = mode === "network" ? networkQuery : flowsheetQuery;
+  const graphNeedsRecalc = Boolean(activeGraphQuery.data?.nodes.some((node) => {
+    const data = node.data as Record<string, unknown>;
+    return data.needs_recalc === true;
+  }));
+  const analysisDisabled = !activeDesign || active.dirty || graphNeedsRecalc || analysisStale;
   const activeQto = qtoByMode[mode];
   const activeEstimate = estimateByMode[mode];
   const selectedStd = standards.find((standard) => standard.id === project.standard_id);
@@ -221,9 +259,9 @@ export default function ProjectPage({ isAuthenticated }: Props) {
             <button
               type="button"
               className="engineering-analysis-trigger"
-              disabled={!activeDesign || active.dirty}
+              disabled={analysisDisabled}
               onClick={() => setAnalysisOpen(true)}
-              title={active.dirty ? "ابتدا تغییرات گراف را ذخیره و طراحی را دوباره اجرا کنید." : "مشاهده تحلیل مهندسی آخرین اجرای طراحی"}
+              title={analysisDisabled ? "پس از ذخیره تغییرات، اجرای طراحی را دوباره انجام دهید." : "مشاهده تحلیل مهندسی آخرین اجرای طراحی"}
             >
               {mode === "network" ? "پروفیل هیدرولیکی" : "موازنه بار جرمی"}
             </button>
