@@ -101,6 +101,7 @@ export function useDesignGraph(opts: DesignGraphOptions): DesignGraphPanels {
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
   const [catalog, setCatalog] = useState<UnitCatalogItem[]>([]);
+  const [catalogSearch, setCatalogSearch] = useState("");
   const [selected, setSelected] = useState<Node | null>(null);
   const [schema, setSchema] = useState<UnitSchema | null>(null);
   const [draft, setDraft] = useState<Record<string, unknown>>({});
@@ -195,6 +196,16 @@ export function useDesignGraph(opts: DesignGraphOptions): DesignGraphPanels {
   }, [incomingRevision, flowInstance, setNodes, setEdges]);
 
   const selectedType = (selected?.data as UnitNodeData | undefined)?.unitType;
+
+  const filteredCatalog = useMemo(() => {
+    const query = catalogSearch.trim().toLocaleLowerCase();
+    if (!query) return catalog;
+    return catalog.filter((item) =>
+      [item.labelFa, item.labelEn, item.unitType]
+        .filter(Boolean)
+        .some((value) => value.toLocaleLowerCase().includes(query)),
+    );
+  }, [catalog, catalogSearch]);
 
   useEffect(() => {
     if (!selectedType) {
@@ -312,21 +323,40 @@ export function useDesignGraph(opts: DesignGraphOptions): DesignGraphPanels {
 
   const palette = (
     <div className="palette docked">
-      <p className="muted tiny">واحد را اضافه کنید، سپس روی گره کلیک کنید.</p>
+      <div className="palette-heading">
+        <p className="muted tiny">واحد موردنظر را جستجو و به فلوشیت اضافه کنید.</p>
+        <span className="palette-count">{filteredCatalog.length.toLocaleString("fa-IR")} / {catalog.length.toLocaleString("fa-IR")}</span>
+      </div>
+      <label className="palette-search">
+        <span aria-hidden="true">⌕</span>
+        <input
+          type="search"
+          value={catalogSearch}
+          onChange={(event) => setCatalogSearch(event.target.value)}
+          placeholder="جستجوی نام فارسی، انگلیسی یا کد…"
+          aria-label="جستجوی واحدهای فرایندی"
+        />
+      </label>
       <div className="palette-list">
-        {catalog.map((item) => (
+        {filteredCatalog.map((item) => (
           <button key={item.unitType} type="button" disabled={readOnly} onClick={() => addUnit(item)}>
-            {item.labelFa}
+            <span>{item.labelFa}</span>
+            <small>{item.labelEn || item.unitType}</small>
           </button>
         ))}
+        {filteredCatalog.length === 0 && (
+          <p className="palette-no-results">واحدی با این عبارت پیدا نشد.</p>
+        )}
       </div>
-      {!readOnly && <button type="button" className="primary" onClick={handleSaveGraph} disabled={saving}>
-        {saving ? "در حال ذخیره…" : dirty ? `${saveLabel} •` : saveLabel}
-      </button>}
-      {readOnly && <p className="auto-save-note">حالت مشاهده — ویرایش برای این حساب غیرفعال است.</p>}
-      {!readOnly && dirty && <p className="unsaved-note">تغییرات در صف ذخیره خودکار هستند.</p>}
-      {!readOnly && !dirty && !saving && <p className="auto-save-note">ذخیره خودکار فعال است</p>}
-      {message && <p className="muted tiny" role="status">{message}</p>}
+      <div className="palette-footer">
+        {!readOnly && <button type="button" className="primary palette-save-button" onClick={handleSaveGraph} disabled={saving}>
+          {saving ? "در حال ذخیره…" : dirty ? `${saveLabel} •` : saveLabel}
+        </button>}
+        {readOnly && <p className="auto-save-note">حالت مشاهده — ویرایش برای این حساب غیرفعال است.</p>}
+        {!readOnly && dirty && <p className="unsaved-note">تغییرات در صف ذخیره خودکار هستند.</p>}
+        {!readOnly && !dirty && !saving && <p className="auto-save-note">ذخیره خودکار فعال است</p>}
+        {message && <p className="muted tiny" role="status">{message}</p>}
+      </div>
     </div>
   );
 
