@@ -200,54 +200,85 @@ export default function ProjectPage({ isAuthenticated }: Props) {
           : active.dirty ? "پیش از اجرای طراحی، تغییرات گراف را ذخیره کنید." : "";
 
   const toolbar = (
-    <div className="workspace-toolbar">
-      <div className="toolbar-status">
-        <Link to="/">پروژه‌ها</Link><span>·</span><strong>{project.name}</strong>
-        <span className="muted tiny">{project.capacity_m3_d.toLocaleString("fa-IR")} m³/d</span>
-      </div>
-      <div className="mode-switch" role="tablist" aria-label="حالت طراحی">
-        <button type="button" role="tab" aria-selected={mode === "wwtp"} className={mode === "wwtp" ? "active" : ""} onClick={() => setMode("wwtp")}>تصفیه‌خانه</button>
-        <button type="button" role="tab" aria-selected={mode === "network"} className={mode === "network" ? "active" : ""} onClick={() => setMode("network")}>شبکه جمع‌آوری</button>
-      </div>
-      <button type="button" className="basis-trigger" onClick={() => setGovernanceOpen(true)}>نسخه‌ها و بازبینی</button>
-      <button type="button" className="basis-trigger" disabled={isReadOnly} onClick={() => setBasisOpen(true)}>مبنای طراحی</button>
-      {mode === "wwtp" && (
-        <label className="inline-label compact">مرجع محاسبات
-          <select disabled={isReadOnly || updateStandard.isPending || standardsQuery.isError} value={project.standard_id} onChange={(e) => updateStandard.mutate(e.target.value)}>
-            {standards.filter((standard) => standard.id !== "network_gravity").map((standard) => (
-              <option key={standard.id} value={standard.id}>{standard.name_fa}</option>
-            ))}
-          </select>
-        </label>
-      )}
-      <span className={`maturity maturity-${activeStd?.maturity || "partial"}`}>
-        {mode === "network" ? "شبکه مقدماتی" : MATURITY_FA[activeStd?.maturity || "partial"]}
-      </span>
-      {activeReference && (
-        <div className="reference-status" title={activeReference.notes_fa || activeReference.title_fa}>
-          <span className="reference-edition"><b>نسخه</b> {activeReference.edition}</span>
-          <span className={`assurance assurance-${activeReference.implementation_status}`}>
-            {IMPLEMENTATION_FA[activeReference.implementation_status] || activeReference.implementation_status}
-          </span>
-          <span className={`assurance assurance-${activeReference.verification_status}`}>
-            {VERIFICATION_FA[activeReference.verification_status] || activeReference.verification_status}
-          </span>
-          {activeReference.source_url && <a href={activeReference.source_url} target="_blank" rel="noreferrer">شناسنامه مرجع ↗</a>}
+    <div className="workspace-toolbar workspace-toolbar-refined">
+      <div className="workspace-toolbar-row workspace-toolbar-primary">
+        <div className="toolbar-status">
+          <Link to="/">← پروژه‌ها</Link>
+          <span className="toolbar-separator">/</span>
+          <strong title={project.name}>{project.name}</strong>
+          <span className="project-capacity-chip">{project.capacity_m3_d.toLocaleString("fa-IR")} m³/day</span>
         </div>
-      )}
-      <div className="actions tight">
-        <button type="button" className="primary" disabled={!canRunDesign || activeRun.isPending} onClick={() => activeRun.mutate()}>{activeRun.isPending ? "در حال طراحی…" : "اجرای طراحی"}</button>
-        <button type="button" disabled={isReadOnly || !activeDesign || active.dirty || runQto.isPending} onClick={() => activeDesign && runQto.mutate({ target: mode, designRunId: activeDesign.id })}>متره</button>
-        <button type="button" disabled={isReadOnly || !activeDesign || !activeQto.length || runEstimate.isPending} onClick={() => activeDesign && runEstimate.mutate({ target: mode, designRunId: activeDesign.id })}>برآورد</button>
-        <button type="button" disabled={!activeDesign || downloadReport.isPending} onClick={() => activeDesign && downloadReport.mutate({ format: "pdf", target: mode, designRunId: activeDesign.id })}>PDF</button>
-        <button type="button" disabled={!activeDesign || downloadReport.isPending} onClick={() => activeDesign && downloadReport.mutate({ format: "excel", target: mode, designRunId: activeDesign.id })}>Excel</button>
+        <div className="workspace-toolbar-controls">
+          <div className="mode-switch" role="tablist" aria-label="حالت طراحی">
+            <button type="button" role="tab" aria-selected={mode === "wwtp"} className={mode === "wwtp" ? "active" : ""} onClick={() => setMode("wwtp")}>تصفیه‌خانه</button>
+            <button type="button" role="tab" aria-selected={mode === "network"} className={mode === "network" ? "active" : ""} onClick={() => setMode("network")}>شبکه جمع‌آوری</button>
+          </div>
+          <div className="workspace-toolbar-utilities">
+            <button type="button" className="basis-trigger" onClick={() => setGovernanceOpen(true)}>نسخه‌ها و بازبینی</button>
+            <button type="button" className="basis-trigger" disabled={isReadOnly} onClick={() => setBasisOpen(true)}>مبنای طراحی</button>
+          </div>
+        </div>
       </div>
-      {isReadOnly && <span className="readonly-pill">حالت مشاهده فقط</span>}
-      {activeDesign && <span className="run-status" title={activeDesign.message}><b>{activeDesign.status}</b> · Run #{activeDesign.id}</span>}
-      {estimateTotal > 0 && <span className="estimate-total">برآورد: {estimateTotal.toLocaleString("fa-IR")} ریال</span>}
-      {operationMessage && <span className={`operation-message ${operationError ? "error" : ""}`} role={operationError ? "alert" : "status"}>{operationMessage}</span>}
+
+      <div className="workspace-toolbar-row workspace-toolbar-context">
+        <div className="workspace-reference-select">
+          {mode === "wwtp" ? (
+            <label className="inline-label compact">
+              <span>مرجع محاسبات</span>
+              <select disabled={isReadOnly || updateStandard.isPending || standardsQuery.isError} value={project.standard_id} onChange={(e) => updateStandard.mutate(e.target.value)}>
+                {standards.filter((standard) => standard.id !== "network_gravity").map((standard) => (
+                  <option key={standard.id} value={standard.id}>{standard.name_fa}</option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <div className="workspace-network-reference">
+              <span>مرجع محاسبات</span>
+              <strong>شبکه جمع‌آوری ثقلی</strong>
+            </div>
+          )}
+        </div>
+        <div className="workspace-reference-status">
+          <span className={`maturity maturity-${activeStd?.maturity || "partial"}`}>
+            {mode === "network" ? "شبکه مقدماتی" : MATURITY_FA[activeStd?.maturity || "partial"]}
+          </span>
+          {activeReference && (
+            <div className="reference-status" title={activeReference.notes_fa || activeReference.title_fa}>
+              <span className="reference-edition"><b>نسخه</b> {activeReference.edition}</span>
+              <span className={`assurance assurance-${activeReference.implementation_status}`}>
+                {IMPLEMENTATION_FA[activeReference.implementation_status] || activeReference.implementation_status}
+              </span>
+              <span className={`assurance assurance-${activeReference.verification_status}`}>
+                {VERIFICATION_FA[activeReference.verification_status] || activeReference.verification_status}
+              </span>
+              {activeReference.source_url && <a href={activeReference.source_url} target="_blank" rel="noreferrer">شناسنامه مرجع ↗</a>}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="workspace-toolbar-row workspace-toolbar-actions-row">
+        <div className="workspace-main-actions">
+          <div className="actions tight">
+            <button type="button" className="primary" disabled={!canRunDesign || activeRun.isPending} onClick={() => activeRun.mutate()}>{activeRun.isPending ? "در حال طراحی…" : "اجرای طراحی"}</button>
+            <button type="button" disabled={isReadOnly || !activeDesign || active.dirty || runQto.isPending} onClick={() => activeDesign && runQto.mutate({ target: mode, designRunId: activeDesign.id })}>متره</button>
+            <button type="button" disabled={isReadOnly || !activeDesign || !activeQto.length || runEstimate.isPending} onClick={() => activeDesign && runEstimate.mutate({ target: mode, designRunId: activeDesign.id })}>برآورد</button>
+          </div>
+          <div className="toolbar-export-actions" aria-label="دریافت گزارش">
+            <span>خروجی</span>
+            <button type="button" disabled={!activeDesign || downloadReport.isPending} onClick={() => activeDesign && downloadReport.mutate({ format: "pdf", target: mode, designRunId: activeDesign.id })}>PDF</button>
+            <button type="button" disabled={!activeDesign || downloadReport.isPending} onClick={() => activeDesign && downloadReport.mutate({ format: "excel", target: mode, designRunId: activeDesign.id })}>Excel</button>
+          </div>
+        </div>
+        <div className="workspace-execution-status">
+          {isReadOnly && <span className="readonly-pill">حالت مشاهده فقط</span>}
+          {activeDesign && <span className="run-status" title={activeDesign.message}><b>{activeDesign.status}</b> · Run #{activeDesign.id}</span>}
+          {estimateTotal > 0 && <span className="estimate-total">برآورد: {estimateTotal.toLocaleString("fa-IR")} ریال</span>}
+        </div>
+        {operationMessage && <div className={`operation-message workspace-operation-message ${operationError ? "error" : ""}`} role={operationError ? "alert" : "status"}>{operationMessage}</div>}
+      </div>
     </div>
-  );
+  </div>
 
   return (
     <div className="page workspace-page">

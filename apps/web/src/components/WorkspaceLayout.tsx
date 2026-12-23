@@ -17,6 +17,14 @@ function loadCollapsed(key: string, side: "palette" | "inspector"): boolean {
   }
 }
 
+function saveCollapsed(key: string, side: "palette" | "inspector", value: boolean) {
+  try {
+    localStorage.setItem(`${key}:${side}`, value ? "1" : "0");
+  } catch {
+    // The workspace remains usable when browser storage is unavailable.
+  }
+}
+
 export default function WorkspaceLayout({
   toolbar,
   palette,
@@ -26,9 +34,7 @@ export default function WorkspaceLayout({
   storageKey = "nww-eng-shell",
 }: Props) {
   const [paletteCollapsed, setPaletteCollapsed] = useState(() => loadCollapsed(storageKey, "palette"));
-  const [inspectorCollapsed, setInspectorCollapsed] = useState(() =>
-    loadCollapsed(storageKey, "inspector")
-  );
+  const [inspectorCollapsed, setInspectorCollapsed] = useState(() => loadCollapsed(storageKey, "inspector"));
 
   useEffect(() => {
     setPaletteCollapsed(loadCollapsed(storageKey, "palette"));
@@ -36,17 +42,17 @@ export default function WorkspaceLayout({
   }, [storageKey]);
 
   function togglePalette() {
-    setPaletteCollapsed((v) => {
-      const next = !v;
-      localStorage.setItem(`${storageKey}:palette`, next ? "1" : "0");
+    setPaletteCollapsed((current) => {
+      const next = !current;
+      saveCollapsed(storageKey, "palette", next);
       return next;
     });
   }
 
   function toggleInspector() {
-    setInspectorCollapsed((v) => {
-      const next = !v;
-      localStorage.setItem(`${storageKey}:inspector`, next ? "1" : "0");
+    setInspectorCollapsed((current) => {
+      const next = !current;
+      saveCollapsed(storageKey, "inspector", next);
       return next;
     });
   }
@@ -55,9 +61,7 @@ export default function WorkspaceLayout({
     "eng-body",
     paletteCollapsed ? "palette-collapsed" : "",
     inspectorCollapsed ? "inspector-collapsed" : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
+  ].filter(Boolean).join(" ");
 
   return (
     <div className="eng-shell">
@@ -65,31 +69,42 @@ export default function WorkspaceLayout({
 
       <div className={bodyClass}>
         <aside
-          className={`eng-side eng-palette ${paletteCollapsed ? "is-collapsed" : ""}`}
-          aria-label="پالت واحدها"
+          className={`eng-side eng-inspector ${inspectorCollapsed ? "is-collapsed" : ""}`}
+          aria-label="برگه واحد"
         >
           <div className="eng-side-head">
-            {!paletteCollapsed && <span>پالت</span>}
-            <button type="button" className="ghost-btn" onClick={togglePalette} title="جمع/باز پالت">
-              {paletteCollapsed ? "›" : "‹"}
+            {!inspectorCollapsed && (
+              <div className="eng-side-heading">
+                <span>برگه واحد</span>
+                <small>راهنما، ورودی‌ها و نتایج محاسبات</small>
+              </div>
+            )}
+            <button
+              type="button"
+              className="ghost-btn panel-toggle"
+              onClick={toggleInspector}
+              aria-label={inspectorCollapsed ? "باز کردن برگه واحد" : "جمع کردن برگه واحد"}
+              aria-expanded={!inspectorCollapsed}
+              title={inspectorCollapsed ? "باز کردن برگه واحد" : "جمع کردن برگه واحد"}
+            >
+              {inspectorCollapsed ? "›" : "‹"}
             </button>
           </div>
-          {!paletteCollapsed && <div className="eng-side-body">{palette}</div>}
+          {!inspectorCollapsed && <div className="eng-side-body">{inspector}</div>}
         </aside>
 
         <section className="eng-canvas" aria-label={canvasTitle}>
           <div className="eng-canvas-head">
-            <span>{canvasTitle}</span>
+            <div className="eng-side-heading">
+              <span>{canvasTitle}</span>
+              <small>محیط اصلی ترسیم و اتصال واحدهای فرایندی</small>
+            </div>
             <div className="eng-canvas-tools">
-              {paletteCollapsed && (
-                <button type="button" className="ghost-btn" onClick={togglePalette}>
-                  پالت
-                </button>
-              )}
               {inspectorCollapsed && (
-                <button type="button" className="ghost-btn" onClick={toggleInspector}>
-                  برگه واحد
-                </button>
+                <button type="button" className="ghost-btn" onClick={toggleInspector}>برگه واحد</button>
+              )}
+              {paletteCollapsed && (
+                <button type="button" className="ghost-btn" onClick={togglePalette}>پالت واحدها</button>
               )}
             </div>
           </div>
@@ -97,16 +112,28 @@ export default function WorkspaceLayout({
         </section>
 
         <aside
-          className={`eng-side eng-inspector ${inspectorCollapsed ? "is-collapsed" : ""}`}
-          aria-label="برگه واحد"
+          className={`eng-side eng-palette ${paletteCollapsed ? "is-collapsed" : ""}`}
+          aria-label="پالت واحدها"
         >
           <div className="eng-side-head">
-            {!inspectorCollapsed && <span>برگه واحد</span>}
-            <button type="button" className="ghost-btn" onClick={toggleInspector} title="جمع/باز برگه">
-              {inspectorCollapsed ? "‹" : "›"}
+            {!paletteCollapsed && (
+              <div className="eng-side-heading">
+                <span>پالت واحدها</span>
+                <small>افزودن تجهیزات به فلوشیت</small>
+              </div>
+            )}
+            <button
+              type="button"
+              className="ghost-btn panel-toggle"
+              onClick={togglePalette}
+              aria-label={paletteCollapsed ? "باز کردن پالت واحدها" : "جمع کردن پالت واحدها"}
+              aria-expanded={!paletteCollapsed}
+              title={paletteCollapsed ? "باز کردن پالت واحدها" : "جمع کردن پالت واحدها"}
+            >
+              {paletteCollapsed ? "‹" : "›"}
             </button>
           </div>
-          {!inspectorCollapsed && <div className="eng-side-body">{inspector}</div>}
+          {!paletteCollapsed && <div className="eng-side-body">{palette}</div>}
         </aside>
       </div>
     </div>
