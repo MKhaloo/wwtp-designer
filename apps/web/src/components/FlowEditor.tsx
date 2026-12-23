@@ -21,6 +21,7 @@ type Props = {
   }[];
   onSaved?: () => void;
   onParamsSaved?: () => void;
+  readOnly?: boolean;
 };
 
 export function usePlantGraph(props: Props) {
@@ -44,6 +45,7 @@ export function usePlantGraph(props: Props) {
     onSaved: props.onSaved,
     onParamsSaved: props.onParamsSaved,
     saveLabel: "ذخیره فلو شیت",
+    readOnly: props.readOnly,
   });
 }
 
