@@ -13,6 +13,7 @@ from app.core.database import Base, engine
 ADDITIVE_COLUMNS: dict[str, dict[str, str]] = {
     "projects": {
         "owner_id": "INTEGER REFERENCES users(id)",
+        "run_floor_id": "INTEGER",
     },
     "users": {
         "token_version": "INTEGER NOT NULL DEFAULT 0",
