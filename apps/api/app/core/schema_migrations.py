@@ -14,6 +14,9 @@ ADDITIVE_COLUMNS: dict[str, dict[str, str]] = {
     "projects": {
         "owner_id": "INTEGER REFERENCES users(id)",
     },
+    "users": {
+        "token_version": "INTEGER NOT NULL DEFAULT 0",
+    },
     "design_runs": {
         "run_kind": "VARCHAR(20) NOT NULL DEFAULT 'plant'",
         "input_snapshot": "JSON NOT NULL DEFAULT '{}'",
