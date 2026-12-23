@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.api.engineering_validation import validate_graph, validate_unit_params
 from app.calc.param_catalog import get_unit_schema
+from app.calc.network.graph_design import run_network_graph
 from app.calc.registry import get_adapter
 from app.core.database import get_db
 from app.models import BoqLine, DesignRun, Flowsheet, NetworkGraph, Project, ProjectMember, QuantityItem
@@ -82,14 +83,21 @@ def _project_snapshot(project: Project) -> dict:
     return {name: deepcopy(getattr(project, name)) for name in ProjectCreate.model_fields}
 
 
-def _graph_snapshot(graph, warnings: list[str]) -> dict:
+def _graph_snapshot(
+    graph,
+    warnings: list[str],
+    *,
+    include_node_params: bool = False,
+) -> dict:
     nodes = deepcopy(list(graph.nodes or []))
     # Node data is enriched with calculated outputs after a run. Those fields
     # are not engine inputs and must not make an identical rerun hash differ.
     for node in nodes:
         data = dict(node.get("data") or {})
-        for computed_key in ("design", "params", "qto_drivers", "needs_recalc"):
+        for computed_key in ("design", "qto_drivers", "needs_recalc"):
             data.pop(computed_key, None)
+        if not include_node_params:
+            data.pop("params", None)
         node["data"] = data
     return {
         "nodes": nodes,
@@ -349,15 +357,26 @@ def save_network(
     )
 
 
-def _apply_results_to_graph(nodes: list, unit_results: dict) -> list:
+def _apply_results_to_graph(
+    nodes: list,
+    unit_results: dict,
+    node_results: dict | None = None,
+) -> list:
     updated = deepcopy(list(nodes or []))
+    node_results = node_results or {}
     for node in updated:
-        unit_type = (node.get("data") or {}).get("unitType")
-        if unit_type in unit_results:
-            data = dict(node.get("data") or {})
-            ur = unit_results[unit_type]
+        node_id = str(node.get("id") or "")
+        data = dict(node.get("data") or {})
+        unit_type = data.get("unitType")
+        node_result = node_results.get(node_id)
+        ur = node_result or unit_results.get(unit_type)
+        if ur:
             data["design"] = ur
-            data["params"] = ur.get("params_used") or data.get("params")
+            # Network node parameters are explicit user inputs. Do not replace
+            # sparse overrides with generated defaults after a run, otherwise
+            # an identical second run would have a different input hash.
+            if node_result is None:
+                data["params"] = ur.get("params_used") or data.get("params")
             data["qto_drivers"] = ur.get("qto_drivers") or {}
             data["needs_recalc"] = False
             node["data"] = data
@@ -370,11 +389,18 @@ def run_network_design(
 ) -> DesignRun:
     project = _get_project(db, project_id, _user, write=True)
     net = _ensure_network(db, project)
-    warnings = validate_graph(list(net.nodes or []), list(net.edges or []), "network_gravity")
+    network_nodes = list(net.nodes or [])
+    network_edges = list(net.edges or [])
+    warnings = validate_graph(network_nodes, network_edges, "network_gravity")
+    for node in network_nodes:
+        node_data = node.get("data") or {}
+        unit_type = str(node_data.get("unitType") or "")
+        node_params = node_data.get("params") or {}
+        if node_params:
+            validate_unit_params("network_gravity", unit_type, node_params)
     inputs = _project_snapshot(project)
-    graph = _graph_snapshot(net, warnings)
-    adapter = get_adapter("network_gravity")
-    result = adapter.run(project_to_design_input(project))
+    graph = _graph_snapshot(net, warnings, include_node_params=True)
+    result = run_network_graph(project_to_design_input(project), network_nodes, network_edges)
     message = result.message
     if warnings:
         message += " | هشدار گراف: " + "؛ ".join(warnings)
@@ -393,7 +419,11 @@ def run_network_design(
     )
     db.add(run)
     if result.unit_results:
-        net.nodes = _apply_results_to_graph(list(net.nodes or []), result.unit_results)
+        net.nodes = _apply_results_to_graph(
+            network_nodes,
+            result.unit_results,
+            (result.mass_balance or {}).get("node_results"),
+        )
     db.flush()
     audit(db, _user, "design.network_run", project.id, run_id=run.id, status=run.status)
     db.commit()
@@ -463,6 +493,49 @@ def update_unit_params(
         raise HTTPException(status_code=422, detail="نوع واحد در مسیر و بدنه باید یکسان باشد")
     validation_standard = _validation_standard(project.standard_id, unit_type)
     clean_params = validate_unit_params(validation_standard, unit_type, body.params)
+
+    if body.node_id:
+        target_graph = None
+        target_nodes = None
+        for candidate in (project.network, project.flowsheet):
+            if candidate is None:
+                continue
+            candidate_nodes = deepcopy(list(candidate.nodes or []))
+            if any(str(node.get("id") or "") == body.node_id for node in candidate_nodes):
+                target_graph = candidate
+                target_nodes = candidate_nodes
+                break
+        if target_graph is None or target_nodes is None:
+            raise HTTPException(status_code=404, detail="گره موردنظر در گراف پروژه یافت نشد")
+        matched = False
+        for node in target_nodes:
+            if str(node.get("id") or "") != body.node_id:
+                continue
+            data = dict(node.get("data") or {})
+            if data.get("unitType") != unit_type:
+                raise HTTPException(status_code=422, detail="نوع واحد انتخاب‌شده با گره مقصد یکسان نیست")
+            merged_node_params = dict(data.get("params") or {})
+            merged_node_params.update(clean_params)
+            data["params"] = validate_unit_params(validation_standard, unit_type, merged_node_params)
+            data["needs_recalc"] = True
+            node["data"] = data
+            matched = True
+            break
+        if not matched:
+            raise HTTPException(status_code=404, detail="گره موردنظر در گراف پروژه یافت نشد")
+        target_graph.nodes = target_nodes
+        audit(
+            db,
+            _user,
+            "project.node_params_updated",
+            project.id,
+            unit_type=unit_type,
+            node_id=body.node_id,
+        )
+        db.commit()
+        db.refresh(project)
+        return project
+
     current = dict(project.unit_params or {})
     merged = dict(current.get(unit_type) or {})
     merged.update(clean_params)
@@ -601,6 +674,7 @@ def report_excel(
         boq,
         traces=run.traces,
         unit_results=run.unit_results,
+        mass_balance=run.mass_balance,
     )
     return Response(
         content=xlsx,

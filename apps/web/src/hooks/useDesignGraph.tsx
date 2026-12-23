@@ -322,11 +322,20 @@ export function useDesignGraph(opts: DesignGraphOptions): DesignGraphPanels {
     setSaving(true);
     setMessage("");
     try {
-      await api.updateUnitParams(projectId, selectedType, draft);
+      const selectedNodeId = selected?.id;
+      await api.updateUnitParams(
+        projectId,
+        selectedType,
+        draft,
+        isNetwork ? selectedNodeId : undefined,
+      );
       setNodes((items) =>
         items.map((node) => {
           const data = node.data as UnitNodeData;
-          return data.unitType === selectedType
+          const isTarget = isNetwork
+            ? node.id === selectedNodeId
+            : data.unitType === selectedType;
+          return isTarget
             ? { ...node, data: { ...data, params: draft, needs_recalc: true } }
             : node;
         })

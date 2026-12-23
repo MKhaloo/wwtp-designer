@@ -55,3 +55,14 @@ React (RTL/FA) + React Flow  →  FastAPI  →  PostgreSQL
 ## ۶. امنیت پایه v0.1
 
 JWT، نقش‌های ساده، CORS محدود به فرانت، بدون SSO.
+
+
+## Engineering analysis data flow (v0.4)
+
+For gravity-network design, the graph is the authoritative topology. Explicit per-node inputs are stored under each node's `data.params`; project-level unit parameters and catalog defaults are fallback values only. The network design service evaluates each supported graph node independently and records node results and formula traces in the DesignRun.
+
+The hydraulic profile service consumes the directed graph and per-node inputs. It calculates circular-conduit normal depth using exact circular-segment geometry and Manning's equation, checks the design invert drop against the downstream node invert, and evaluates flow continuity at manholes and outfalls. Results and warnings are persisted with the same DesignRun input hash and are included in the engineering report.
+
+Plant pollutant-load reporting is a separate, explicitly partial summary based on the current DWA/ASP model's influent and effluent concentrations. It does not claim a closed solids, nutrient, recycle or gas balance.
+
+See [ENGINEERING_ANALYSIS.md](ENGINEERING_ANALYSIS.md) for equations, assumptions, verification scope and limitations.

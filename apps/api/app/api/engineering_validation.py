@@ -122,7 +122,13 @@ def validate_graph(nodes: list[dict], edges: list[dict], standard_id: str) -> li
     warnings: list[str] = []
     repeated_types = sorted(unit_type for unit_type, count in Counter(unit_types).items() if count > 1)
     if repeated_types:
-        warnings.append(
-            "نسخه فعلی پارامترهای واحدهای هم‌نوع را مشترک در نظر می‌گیرد: " + ", ".join(repeated_types)
-        )
+        if standard_id == "network_gravity":
+            warnings.append(
+                "واحدهای هم‌نوع در چند گره استفاده شده‌اند؛ ورودی‌های اختصاصی هر گره را جداگانه بازبینی کنید: "
+                + ", ".join(repeated_types)
+            )
+        else:
+            warnings.append(
+                "در مسیر فعلی تصفیه‌خانه، پارامترهای واحدهای هم‌نوع مشترک هستند: " + ", ".join(repeated_types)
+            )
     return warnings

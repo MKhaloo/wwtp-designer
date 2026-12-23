@@ -287,10 +287,10 @@ export const api = {
   projectPermissions: (id: number) => request<{ project_id: number; role: "admin" | "owner" | "editor" | "viewer"; can_edit: boolean }>(`/api/projects/${id}/permissions`),
   updateProject: (id: number, body: Partial<Project>) =>
     request<Project>(`/api/projects/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
-  updateUnitParams: (id: number, unitType: string, params: Record<string, unknown>) =>
+  updateUnitParams: (id: number, unitType: string, params: Record<string, unknown>, nodeId?: string) =>
     request<Project>(`/api/projects/${id}/unit-params/${unitType}`, {
       method: "PUT",
-      body: JSON.stringify({ unit_type: unitType, params }),
+      body: JSON.stringify({ unit_type: unitType, params, ...(nodeId ? { node_id: nodeId } : {}) }),
     }),
   getFlowsheet: (id: number) => request<Flowsheet>(`/api/projects/${id}/flowsheet`),
   saveFlowsheet: (id: number, body: { nodes: Node[]; edges: Edge[]; viewport: Viewport | Record<string, unknown> }) =>

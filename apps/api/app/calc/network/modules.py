@@ -72,42 +72,56 @@ def design_manhole(data: DesignInput, overrides: dict | None = None) -> UnitDesi
     )
 
 
+from app.calc.network.hydraulics import circular_pipe_hydraulics
+
+
 def design_pipe(data: DesignInput, overrides: dict | None = None) -> UnitDesignResult:
     p = merge_params("network_gravity", "pipe", overrides)
     length = float(p["length_m"])
-    d_m = float(p["diameter_mm"]) / 1000.0
+    diameter_mm = float(p["diameter_mm"])
     slope = float(p["slope"])
     n = float(p["n_manning"])
-    q_design = float(p["design_flow_lps"]) / 1000.0  # m3/s
+    q_design_lps = float(p["design_flow_lps"])
+    hydraulic = circular_pipe_hydraulics(q_design_lps, diameter_mm, slope, n)
 
-    area = math.pi * (d_m / 2) ** 2
-    rh = d_m / 4.0
-    v_full = (1.0 / n) * (rh ** (2.0 / 3.0)) * (slope**0.5)
-    q_full = v_full * area
-    fill = min(q_design / q_full, 1.5) if q_full > 0 else 0.0
-    # approximate velocity at partial fill ~ full * fill^0.5 (stub)
-    v_approx = v_full * max(fill, 0.05) ** 0.5
+    d_m = diameter_mm / 1000.0
     trench_w = d_m + 0.6
     trench_d = d_m + 1.0
     excav = length * trench_w * trench_d
-
+    warnings = list(hydraulic.get("warnings") or [])
     results = {
-        "velocity_mps": round(v_approx, 3),
-        "full_flow_lps": round(q_full * 1000, 2),
-        "fill_ratio": round(fill, 3),
+        "velocity_mps": round(hydraulic["velocity_mps"], 3) if hydraulic.get("velocity_mps") is not None else None,
+        "full_flow_lps": round(hydraulic["full_flow_lps"], 2),
+        "max_partial_flow_lps": round(hydraulic["max_partial_flow_lps"], 2),
+        "fill_ratio": round(hydraulic["fill_ratio"], 3) if hydraulic.get("fill_ratio") is not None else None,
+        "depth_m": round(hydraulic["depth_m"], 3) if hydraulic.get("depth_m") is not None else None,
+        "capacity_ratio_full": round(hydraulic["capacity_ratio_full"], 3) if hydraulic.get("capacity_ratio_full") is not None else None,
+        "hydraulic_status": hydraulic["hydraulic_status"],
         "trench_excavation_m3": round(excav, 2),
         "pipe_length_m": round(length, 2),
         "equipment_count": max(1.0, round(length / 6.0, 1)),
-        "warning": "پرشدگی بالا — بررسی شیب/قطر" if fill > 0.8 else "",
+        "warning": "؛ ".join(warnings),
     }
     t = _trace(
         unit_type="pipe",
-        formula_id="pipe.manning_full",
-        name="مانینگ مقطع پر",
-        equation="Q=(1/n)·A·R^(2/3)·S^(1/2)",
-        inputs={"n": n, "D_m": d_m, "S": slope},
-        outputs={"Q_full_lps": results["full_flow_lps"], "V_approx": results["velocity_mps"], "fill": fill},
-        assumptions="تقریب پرشدگی خطی؛ هیدرولیک کامل فاز بعد",
+        formula_id="pipe.manning.circular_partial",
+        name="هیدرولیک لوله دایره‌ای با جریان جزئی",
+        equation="Q=(1/n)·A(y)·R(y)^(2/3)·S^(1/2); solve y/D",
+        inputs={
+            "Q_design_lps": q_design_lps,
+            "D_m": d_m,
+            "S": slope,
+            "n": n,
+        },
+        outputs={
+            "Q_full_lps": results["full_flow_lps"],
+            "Q_max_partial_lps": results["max_partial_flow_lps"],
+            "depth_m": results["depth_m"],
+            "velocity_mps": results["velocity_mps"],
+            "fill_ratio": results["fill_ratio"],
+            "hydraulic_status": results["hydraulic_status"],
+        },
+        assumptions="جریان پایدار و یکنواخت در مقطع دایره‌ای؛ جریان تحت فشار و افت‌های موضعی در این حلگر لحاظ نشده‌اند.",
     )
     return UnitDesignResult(
         unit_type="pipe",
